@@ -1,5 +1,6 @@
 import {
   Injectable,
+  InternalServerErrorException,
   Optional,
   NotFoundException,
   ConflictException,
@@ -14,6 +15,13 @@ import { SaasCommercialService } from '../saas/saas-commercial.service';
 @Injectable()
 export class EmpresasService {
   constructor(private prisma: PrismaService, @Optional() private readonly commercial?: SaasCommercialService) {}
+
+  private commercialService() {
+    if (!this.commercial) {
+      throw new InternalServerErrorException('La validación comercial no está configurada');
+    }
+    return this.commercial;
+  }
 
   /**
    * Obtener todas las empresas (solo para super admin)
@@ -126,7 +134,7 @@ export class EmpresasService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      await this.commercial?.assertCapacityInTransaction(tx, organizacionId, 'empresas');
+      await this.commercialService().assertCapacityInTransaction(tx, organizacionId, 'empresas');
       const empresa = await tx.empresa.create({ data: createEmpresaDto });
       const relation = await tx.organizacionEmpresa.create({
         data: { id: randomUUID(), organizacionId, empresaId: empresa.id },
@@ -227,4 +235,5 @@ export class EmpresasService {
     };
   }
 }
+
 
