@@ -86,3 +86,4 @@ export class CreateActividadTecnicaDto {
   fuenteRegistro?: FuenteActividadTecnica;
 }
 
+

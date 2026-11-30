@@ -10,3 +10,4 @@
 
 La cola offline, la sincronización y la resolución de conflictos se implementarán en una etapa posterior. El diseño actual no habilita tracking en segundo plano.
 
+

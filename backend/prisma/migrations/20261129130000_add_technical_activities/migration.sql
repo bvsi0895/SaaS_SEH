@@ -109,3 +109,4 @@ ALTER TABLE "actividades_tecnicas_evidencias"
   ADD CONSTRAINT "actividades_tecnicas_evidencias_actividadId_fkey"
   FOREIGN KEY ("actividadId") REFERENCES "actividades_tecnicas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+

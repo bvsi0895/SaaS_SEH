@@ -63,3 +63,4 @@ jobs:
       - name: Run technical activities PostgreSQL integration
         run: pnpm --filter seh-backend exec ts-node --transpile-only integration/technical-activities-postgres.integration.ts
 
+

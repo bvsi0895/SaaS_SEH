@@ -1,9 +1,11 @@
 import { strict as assert } from 'node:assert';
-import { PrismaClient, Rol, RolOrganizacion, TipoOrganizacion, EstadoRelacionEmpresa } from '@prisma/client';
+import { EstadoRelacionEmpresa, EstadoSuscripcionSaaS, PrismaClient, Rol, RolOrganizacion, TipoOrganizacion } from '@prisma/client';
 import { UsuariosService } from '../src/usuarios/usuarios.service';
+import { SaasCommercialService } from '../src/saas/saas-commercial.service';
 
 const prisma = new PrismaClient();
-const service = new UsuariosService(prisma as never);
+const commercial = new SaasCommercialService(prisma as never, { get: () => undefined } as never);
+const service = new UsuariosService(prisma as never, commercial);
 const userEmail = 'integration-technician@seh.test';
 
 const ids = {
@@ -14,6 +16,8 @@ const ids = {
   relacionA: '00000000-0000-0000-0000-000000000301',
   relacionOtherOrg: '00000000-0000-0000-0000-000000000302',
   relacionB: '00000000-0000-0000-0000-000000000303',
+  suscripcionA: '00000000-0000-0000-0000-000000000304',
+  suscripcionB: '00000000-0000-0000-0000-000000000305',
 };
 
 async function cleanup() {
@@ -31,6 +35,7 @@ async function cleanup() {
   }
   await prisma.accesoEmpresa.deleteMany({ where: { organizacionEmpresaId: { in: [ids.relacionA, ids.relacionOtherOrg, ids.relacionB] } } });
   await prisma.organizacionEmpresa.deleteMany({ where: { id: { in: [ids.relacionA, ids.relacionOtherOrg, ids.relacionB] } } });
+  await prisma.suscripcionSaaS.deleteMany({ where: { id: { in: [ids.suscripcionA, ids.suscripcionB] } } });
   await prisma.organizacion.deleteMany({ where: { id: { in: [ids.organizacionA, ids.organizacionB] } } });
   await prisma.empresa.deleteMany({ where: { id: { in: [ids.empresaA, ids.empresaB] } } });
 }
@@ -48,6 +53,22 @@ async function main() {
       data: [
         { id: ids.organizacionA, nombre: 'Integration Organización A', tipo: TipoOrganizacion.CONSULTORA },
         { id: ids.organizacionB, nombre: 'Integration Organización B', tipo: TipoOrganizacion.CONSULTORA },
+      ],
+    });
+    await prisma.suscripcionSaaS.createMany({
+      data: [
+        {
+          id: ids.suscripcionA,
+          organizacionId: ids.organizacionA,
+        planId: '00000000-0000-4000-8000-000000000351',
+          estado: EstadoSuscripcionSaaS.ACTIVA,
+        },
+        {
+          id: ids.suscripcionB,
+          organizacionId: ids.organizacionB,
+          planId: '00000000-0000-4000-8000-000000000351',
+          estado: EstadoSuscripcionSaaS.ACTIVA,
+        },
       ],
     });
     await prisma.organizacionEmpresa.createMany({
@@ -102,3 +123,5 @@ main().catch((error) => {
 }).finally(async () => {
   await prisma.$disconnect();
 });
+
+

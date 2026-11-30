@@ -133,3 +133,55 @@ describe('AdministracionService establishment assignment safety', () => {
     expect(tx.accesoEmpresa.upsert).not.toHaveBeenCalled();
   });
 });
+
+describe('AdministracionService SaaS company capacity', () => {
+  it('rechecks maxEmpresas before reactivating an inactive organization-company relation', async () => {
+    const commercial = { assertCapacityInTransaction: jest.fn().mockResolvedValue(undefined) };
+    const tx = {
+      organizacionEmpresa: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'relation-1', estado: 'SUSPENDIDA' }),
+        upsert: jest.fn().mockResolvedValue({ id: 'relation-1', estado: 'ACTIVA' }),
+      },
+      accesoEmpresa: { upsert: jest.fn().mockResolvedValue({ id: 'access-1' }) },
+    };
+    const prisma = {
+      organizacionMiembro: { findFirst: jest.fn().mockResolvedValue({ id: 'admin-member', rol: 'OWNER' }) },
+      empresa: { findUnique: jest.fn().mockResolvedValue({ id: 'company-1' }) },
+      $transaction: jest.fn(async (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx)),
+    };
+    const service = new AdministracionService(prisma as never, commercial as never);
+
+    await service.linkCompany('org-1', 'admin-member', 'admin-user', { empresaId: 'company-1' });
+
+    expect(commercial.assertCapacityInTransaction).toHaveBeenCalledWith(tx, 'org-1', 'empresas');
+    expect(tx.organizacionEmpresa.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      update: { estado: 'ACTIVA' },
+    }));
+  });
+
+  it('rechecks maxEmpresas for updateCompanyRelation reactivation inside the transaction', async () => {
+    const commercial = { assertCapacityInTransaction: jest.fn().mockResolvedValue(undefined) };
+    const tx = {
+      organizacionEmpresa: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'relation-1', organizacionId: 'org-1', empresaId: 'company-1', estado: 'SUSPENDIDA' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'relation-1', estado: 'ACTIVA' }),
+        update: jest.fn(),
+      },
+    };
+    const prisma = {
+      organizacionMiembro: { findFirst: jest.fn().mockResolvedValue({ id: 'admin-member', rol: 'OWNER' }) },
+      $transaction: jest.fn(async (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx)),
+    };
+    const service = new AdministracionService(prisma as never, commercial as never);
+
+    await service.updateCompanyRelation('org-1', 'admin-user', 'relation-1', { estado: 'ACTIVA' });
+
+    expect(commercial.assertCapacityInTransaction).toHaveBeenCalledWith(tx, 'org-1', 'empresas');
+    expect(tx.organizacionEmpresa.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ estado: { not: 'ACTIVA' } }),
+    }));
+    expect(tx.organizacionEmpresa.update).not.toHaveBeenCalled();
+  });
+});
+

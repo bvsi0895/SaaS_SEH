@@ -42,3 +42,4 @@ Los filtros de establecimiento se intersectan con el ámbito autorizado: pedir u
 
 La aplicación móvil no se modifica en esta etapa. Deberá conservar la clave idempotente local, enviar primero la creación y luego las transiciones de inicio/cierre, y solicitar ubicación sólo mientras la actividad esté activa.
 
+

@@ -3,7 +3,9 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { EstadoRelacionEmpresa, Rol, RolOrganizacion } from '@prisma/client';
 import { randomUUID } from 'crypto';
@@ -25,10 +27,18 @@ import {
   UpdateMiembroDto,
   UpdateOrganizacionDto,
 } from './dto';
+import { SaasCommercialService } from '../saas/saas-commercial.service';
 
 @Injectable()
 export class AdministracionService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly commercial?: SaasCommercialService) {}
+
+  private commercialService() {
+    if (!this.commercial) {
+      throw new InternalServerErrorException('La validación comercial no está configurada');
+    }
+    return this.commercial;
+  }
 
   private async assertAdmin(organizacionId: string, usuarioId: string) {
     const member = await this.prisma.organizacionMiembro.findFirst({
@@ -191,6 +201,13 @@ export class AdministracionService {
     if (!target) throw new NotFoundException('El usuario debe existir antes de ser incorporado');
 
     return this.prisma.$transaction(async (tx) => {
+      const existingMember = await tx.organizacionMiembro.findUnique({
+        where: { organizacionId_usuarioId: { organizacionId, usuarioId: target.id } },
+        select: { activa: true },
+      });
+      if (!existingMember?.activa) {
+        await this.commercialService().assertCapacityInTransaction(tx, organizacionId, 'usuarios');
+      }
       const member = await tx.organizacionMiembro.upsert({
         where: { organizacionId_usuarioId: { organizacionId, usuarioId: target.id } },
         create: { id: randomUUID(), organizacionId, usuarioId: target.id, rol: dto.rol, activa: true },
@@ -243,6 +260,7 @@ export class AdministracionService {
   async createCompany(organizacionId: string, organizacionMiembroId: string, usuarioId: string, dto: CreateEmpresaClienteDto) {
     await this.assertAdmin(organizacionId, usuarioId);
     return this.prisma.$transaction(async (tx) => {
+      await this.commercialService().assertCapacityInTransaction(tx, organizacionId, 'empresas');
       const empresa = await tx.empresa.create({ data: dto });
       const relation = await tx.organizacionEmpresa.create({ data: { id: randomUUID(), organizacionId, empresaId: empresa.id } });
       await tx.accesoEmpresa.create({
@@ -256,23 +274,51 @@ export class AdministracionService {
     await this.assertAdmin(organizacionId, usuarioId);
     const empresa = await this.prisma.empresa.findUnique({ where: { id: dto.empresaId } });
     if (!empresa) throw new NotFoundException('Empresa no encontrada');
-    const relation = await this.prisma.organizacionEmpresa.upsert({
-      where: { organizacionId_empresaId: { organizacionId, empresaId: dto.empresaId } },
-      create: { id: randomUUID(), organizacionId, empresaId: dto.empresaId },
-      update: { estado: EstadoRelacionEmpresa.ACTIVA },
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.organizacionEmpresa.findUnique({
+        where: { organizacionId_empresaId: { organizacionId, empresaId: dto.empresaId } },
+        select: { id: true, estado: true },
+      });
+      if (!existing || existing.estado !== EstadoRelacionEmpresa.ACTIVA) {
+        await this.commercialService().assertCapacityInTransaction(tx, organizacionId, 'empresas');
+      }
+      const relation = await tx.organizacionEmpresa.upsert({
+        where: { organizacionId_empresaId: { organizacionId, empresaId: dto.empresaId } },
+        create: { id: randomUUID(), organizacionId, empresaId: dto.empresaId },
+        update: { estado: EstadoRelacionEmpresa.ACTIVA },
+      });
+      await tx.accesoEmpresa.upsert({
+        where: { organizacionEmpresaId_organizacionMiembroId: { organizacionEmpresaId: relation.id, organizacionMiembroId } },
+        create: { id: randomUUID(), organizacionEmpresaId: relation.id, organizacionMiembroId, organizacionId, empresaId: dto.empresaId, rol: Rol.ADMIN_EMPRESA, activo: true },
+        update: { activo: true, rol: Rol.ADMIN_EMPRESA },
+      });
+      return relation;
     });
-    await this.prisma.accesoEmpresa.upsert({
-      where: { organizacionEmpresaId_organizacionMiembroId: { organizacionEmpresaId: relation.id, organizacionMiembroId } },
-      create: { id: randomUUID(), organizacionEmpresaId: relation.id, organizacionMiembroId, organizacionId, empresaId: dto.empresaId, rol: Rol.ADMIN_EMPRESA, activo: true },
-      update: { activo: true, rol: Rol.ADMIN_EMPRESA },
-    });
-    return relation;
   }
 
   async updateCompanyRelation(organizacionId: string, usuarioId: string, id: string, dto: UpdateEmpresaRelationDto) {
     await this.assertAdmin(organizacionId, usuarioId);
-    await this.getRelation(organizacionId, id, false);
-    return this.prisma.organizacionEmpresa.update({ where: { id }, data: { estado: dto.estado } });
+    return this.prisma.$transaction(async (tx) => {
+      const relation = await tx.organizacionEmpresa.findFirst({
+        where: { id, organizacionId },
+        select: { id: true, organizacionId: true, empresaId: true, estado: true },
+      });
+      if (!relation) throw new NotFoundException('Empresa no vinculada a la organización');
+
+      if (dto.estado === EstadoRelacionEmpresa.ACTIVA && relation.estado !== EstadoRelacionEmpresa.ACTIVA) {
+        await this.commercialService().assertCapacityInTransaction(tx, organizacionId, 'empresas');
+        const updated = await tx.organizacionEmpresa.updateMany({
+          where: { id, organizacionId, estado: { not: EstadoRelacionEmpresa.ACTIVA } },
+          data: { estado: EstadoRelacionEmpresa.ACTIVA },
+        });
+        if (updated.count !== 1) {
+          throw new ConflictException('La relación de empresa cambió mientras se reactivaba');
+        }
+        return tx.organizacionEmpresa.findUniqueOrThrow({ where: { id } });
+      }
+
+      return tx.organizacionEmpresa.update({ where: { id }, data: { estado: dto.estado } });
+    });
   }
 
   async updateCompany(organizacionId: string, usuarioId: string, relationId: string, dto: UpdateEmpresaClienteDto) {
@@ -353,3 +399,5 @@ export class AdministracionService {
     return { message: 'Acceso revocado' };
   }
 }
+
+
