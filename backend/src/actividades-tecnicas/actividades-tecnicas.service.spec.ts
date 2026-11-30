@@ -23,6 +23,8 @@ const activity = {
   organizacionEmpresaId: "relation-a",
   establecimientoId: "est-a",
   tecnicoId: "tech-a",
+  tipo: TipoActividadTecnica.RELEVAMIENTO,
+  inspeccionId: null,
   estado: EstadoActividadTecnica.PROGRAMADA,
   ubicaciones: [],
   evidencias: [],
