@@ -103,7 +103,8 @@ describe('UsuariosService.create', () => {
         },
       })),
     };
-    const service = new UsuariosService(prisma as never);
+    const commercial = { assertCapacityInTransaction: jest.fn().mockResolvedValue(undefined) };
+    const service = new UsuariosService(prisma as never, commercial as never);
 
     await service.create({
       email: 'tecnico@demo.local',
@@ -164,7 +165,8 @@ describe('UsuariosService.create', () => {
         accesoEmpresa: { create: jest.fn().mockResolvedValue({ id: 'access-a' }) },
       })),
     };
-    const service = new UsuariosService(prisma as never);
+    const commercial = { assertCapacityInTransaction: jest.fn().mockResolvedValue(undefined) };
+    const service = new UsuariosService(prisma as never, commercial as never);
 
     await service.create({
       email: 'tecnico-a@demo.local', password: 'simplepass', nombre: 'Ana', apellido: 'Técnica', rol: 'TECNICO',
@@ -175,3 +177,4 @@ describe('UsuariosService.create', () => {
     expect(await service.findAll('company-b', { rol: 'TECNICO' as never }, 'org-b')).toHaveLength(0);
   });
 });
+
