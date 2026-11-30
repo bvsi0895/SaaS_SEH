@@ -15,6 +15,7 @@ import { ReportesModule } from './reportes/reportes.module';
 import { TenancyModule } from './tenancy/tenancy.module';
 import { AdministracionModule } from './administracion/administracion.module';
 import { SaasModule } from './saas/saas.module';
+import { ActividadesTecnicasModule } from './actividades-tecnicas/actividades-tecnicas.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -45,6 +46,7 @@ import { HealthController } from './health.controller';
     TenancyModule,
     AdministracionModule,
     SaasModule,
+    ActividadesTecnicasModule,
   ],
   controllers: [HealthController],
   providers: [
@@ -55,4 +57,5 @@ import { HealthController } from './health.controller';
   ],
 })
 export class AppModule {}
+
 
