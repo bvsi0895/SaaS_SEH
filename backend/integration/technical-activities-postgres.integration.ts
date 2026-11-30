@@ -27,7 +27,9 @@ const service = new ActividadesTecnicasService(prisma as never, tenancy);
 async function main() {
   const ids = {
     empresa: randomUUID(),
+    empresaLegacy: randomUUID(),
     establecimiento: randomUUID(),
+    establecimientoSecundario: randomUUID(),
     orgA: randomUUID(),
     orgB: randomUUID(),
     relationA: randomUUID(),
@@ -64,11 +66,21 @@ async function main() {
     await prisma.empresa.create({
       data: { id: ids.empresa, nombre: "Actividad compartida fixture" },
     });
+    await prisma.empresa.create({
+      data: { id: ids.empresaLegacy, nombre: "Empresa legacy del técnico" },
+    });
     await prisma.establecimiento.create({
       data: {
         id: ids.establecimiento,
         empresaId: ids.empresa,
         nombre: "Planta compartida",
+      },
+    });
+    await prisma.establecimiento.create({
+      data: {
+        id: ids.establecimientoSecundario,
+        empresaId: ids.empresa,
+        nombre: "Planta secundaria",
       },
     });
     await prisma.organizacion.createMany({
@@ -100,7 +112,9 @@ async function main() {
           nombre: "Técnico",
           apellido: "A",
           rol: Rol.TECNICO,
-          empresaId: ids.empresa,
+          // La autorización vigente se concede sobre la empresa compartida;
+          // este campo representa sólo la pertenencia legacy del usuario.
+          empresaId: ids.empresaLegacy,
         },
         {
           id: ids.techB,
@@ -154,6 +168,11 @@ async function main() {
         {
           accesoEmpresaId: ids.accessA,
           establecimientoId: ids.establecimiento,
+          empresaId: ids.empresa,
+        },
+        {
+          accesoEmpresaId: ids.accessA,
+          establecimientoId: ids.establecimientoSecundario,
           empresaId: ids.empresa,
         },
         {
@@ -232,6 +251,38 @@ async function main() {
       first.id,
       "la misma clave no debe crear otra actividad",
     );
+    const [raceOne, raceTwo] = await Promise.all([
+      service.create(
+        {
+          tipo: TipoActividadTecnica.REUNION,
+          establecimientoId: ids.establecimiento,
+          idempotencyKey: "technical-visit-race-001",
+        },
+        contextA,
+      ),
+      service.create(
+        {
+          tipo: TipoActividadTecnica.REUNION,
+          establecimientoId: ids.establecimiento,
+          idempotencyKey: "technical-visit-race-001",
+        },
+        contextA,
+      ),
+    ]);
+    assert.equal(
+      raceOne.id,
+      raceTwo.id,
+      "la carrera idempotente no debe duplicar actividades",
+    );
+    assert.equal(
+      await prisma.actividadTecnica.count({
+        where: {
+          organizacionId: ids.orgA,
+          idempotencyKey: "technical-visit-race-001",
+        },
+      }),
+      1,
+    );
 
     await assert.rejects(
       service.start(first.id, undefined, contextA),
@@ -267,6 +318,32 @@ async function main() {
       historicBefore,
       "la actividad no debe alterar horas ni estado históricos",
     );
+
+    const secondary = await service.create(
+      {
+        tipo: TipoActividadTecnica.RELEVAMIENTO,
+        establecimientoId: ids.establecimientoSecundario,
+        idempotencyKey: "technical-visit-secondary-001",
+      },
+      contextA,
+    );
+    const primaryOnly = await service.list(
+      { establecimientoId: ids.establecimiento },
+      contextA,
+    );
+    assert.ok(primaryOnly.length > 0);
+    assert.ok(
+      primaryOnly.every(
+        (item) => item.establecimientoId === ids.establecimiento,
+      ),
+    );
+    assert.equal(
+      (await service.list({ establecimientoId: randomUUID() }, contextA))
+        .length,
+      0,
+      "un filtro fuera del ámbito no debe ampliarse al ámbito completo",
+    );
+    assert.equal(secondary.establecimientoId, ids.establecimientoSecundario);
 
     await assert.rejects(
       service.create(
@@ -340,6 +417,45 @@ async function main() {
     );
     await service.finish(simultaneousB.id, undefined, contextB);
 
+    const transitionRace = await service.create(
+      {
+        tipo: TipoActividadTecnica.SEGUIMIENTO,
+        establecimientoId: ids.establecimiento,
+        idempotencyKey: "technical-visit-transition-race",
+      },
+      contextA,
+    );
+    await service.start(
+      transitionRace.id,
+      { excepcion: "GPS no disponible durante la transición" },
+      contextA,
+    );
+    const transitionResults = await Promise.allSettled([
+      service.finish(transitionRace.id, undefined, contextA),
+      service.cancel(transitionRace.id, contextA),
+    ]);
+    assert.equal(
+      transitionResults.filter((result) => result.status === "fulfilled")
+        .length,
+      1,
+      "sólo una transición terminal debe ganar la carrera",
+    );
+    const transitionState = await prisma.actividadTecnica.findUniqueOrThrow({
+      where: { id: transitionRace.id },
+      select: { estado: true, inicio: true, fin: true },
+    });
+    if (transitionState.estado === EstadoActividadTecnica.FINALIZADA) {
+      assert.ok(transitionState.inicio && transitionState.fin);
+    } else {
+      assert.equal(transitionState.estado, EstadoActividadTecnica.CANCELADA);
+      assert.equal(transitionState.fin, null);
+    }
+    await assert.rejects(
+      service.cancel(transitionRace.id, contextA),
+      (error: unknown) => error instanceof ConflictException,
+      "una actividad finalizada no puede cancelarse después",
+    );
+
     await assert.rejects(
       service.addEvidence(
         first.id,
@@ -398,9 +514,12 @@ async function main() {
       where: { id: { in: [ids.orgA, ids.orgB] } },
     });
     await prisma.establecimiento.deleteMany({
-      where: { id: ids.establecimiento },
+      where: {
+        id: { in: [ids.establecimiento, ids.establecimientoSecundario] },
+      },
     });
     await prisma.empresa.deleteMany({ where: { id: ids.empresa } });
+    await prisma.empresa.deleteMany({ where: { id: ids.empresaLegacy } });
   }
 }
 
