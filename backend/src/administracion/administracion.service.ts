@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -31,6 +32,13 @@ import { SaasCommercialService } from '../saas/saas-commercial.service';
 @Injectable()
 export class AdministracionService {
   constructor(private readonly prisma: PrismaService, @Optional() private readonly commercial?: SaasCommercialService) {}
+
+  private commercialService() {
+    if (!this.commercial) {
+      throw new InternalServerErrorException('La validación comercial no está configurada');
+    }
+    return this.commercial;
+  }
 
   private async assertAdmin(organizacionId: string, usuarioId: string) {
     const member = await this.prisma.organizacionMiembro.findFirst({
@@ -198,7 +206,7 @@ export class AdministracionService {
         select: { activa: true },
       });
       if (!existingMember?.activa) {
-        await this.commercial?.assertCapacityInTransaction(tx, organizacionId, 'usuarios');
+        await this.commercialService().assertCapacityInTransaction(tx, organizacionId, 'usuarios');
       }
       const member = await tx.organizacionMiembro.upsert({
         where: { organizacionId_usuarioId: { organizacionId, usuarioId: target.id } },
@@ -252,7 +260,7 @@ export class AdministracionService {
   async createCompany(organizacionId: string, organizacionMiembroId: string, usuarioId: string, dto: CreateEmpresaClienteDto) {
     await this.assertAdmin(organizacionId, usuarioId);
     return this.prisma.$transaction(async (tx) => {
-      await this.commercial?.assertCapacityInTransaction(tx, organizacionId, 'empresas');
+      await this.commercialService().assertCapacityInTransaction(tx, organizacionId, 'empresas');
       const empresa = await tx.empresa.create({ data: dto });
       const relation = await tx.organizacionEmpresa.create({ data: { id: randomUUID(), organizacionId, empresaId: empresa.id } });
       await tx.accesoEmpresa.create({
@@ -272,7 +280,7 @@ export class AdministracionService {
         select: { id: true, estado: true },
       });
       if (!existing || existing.estado !== EstadoRelacionEmpresa.ACTIVA) {
-        await this.commercial?.assertCapacityInTransaction(tx, organizacionId, 'empresas');
+        await this.commercialService().assertCapacityInTransaction(tx, organizacionId, 'empresas');
       }
       const relation = await tx.organizacionEmpresa.upsert({
         where: { organizacionId_empresaId: { organizacionId, empresaId: dto.empresaId } },
@@ -290,8 +298,27 @@ export class AdministracionService {
 
   async updateCompanyRelation(organizacionId: string, usuarioId: string, id: string, dto: UpdateEmpresaRelationDto) {
     await this.assertAdmin(organizacionId, usuarioId);
-    await this.getRelation(organizacionId, id, false);
-    return this.prisma.organizacionEmpresa.update({ where: { id }, data: { estado: dto.estado } });
+    return this.prisma.$transaction(async (tx) => {
+      const relation = await tx.organizacionEmpresa.findFirst({
+        where: { id, organizacionId },
+        select: { id: true, organizacionId: true, empresaId: true, estado: true },
+      });
+      if (!relation) throw new NotFoundException('Empresa no vinculada a la organización');
+
+      if (dto.estado === EstadoRelacionEmpresa.ACTIVA && relation.estado !== EstadoRelacionEmpresa.ACTIVA) {
+        await this.commercialService().assertCapacityInTransaction(tx, organizacionId, 'empresas');
+        const updated = await tx.organizacionEmpresa.updateMany({
+          where: { id, organizacionId, estado: { not: EstadoRelacionEmpresa.ACTIVA } },
+          data: { estado: EstadoRelacionEmpresa.ACTIVA },
+        });
+        if (updated.count !== 1) {
+          throw new ConflictException('La relación de empresa cambió mientras se reactivaba');
+        }
+        return tx.organizacionEmpresa.findUniqueOrThrow({ where: { id } });
+      }
+
+      return tx.organizacionEmpresa.update({ where: { id }, data: { estado: dto.estado } });
+    });
   }
 
   async updateCompany(organizacionId: string, usuarioId: string, relationId: string, dto: UpdateEmpresaClienteDto) {
@@ -372,4 +399,5 @@ export class AdministracionService {
     return { message: 'Acceso revocado' };
   }
 }
+
 
