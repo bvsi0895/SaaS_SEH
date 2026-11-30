@@ -1,9 +1,11 @@
 import { strict as assert } from 'node:assert';
 import { PrismaClient, Rol, RolOrganizacion, TipoOrganizacion, EstadoRelacionEmpresa } from '@prisma/client';
 import { UsuariosService } from '../src/usuarios/usuarios.service';
+import { SaasCommercialService } from '../src/saas/saas-commercial.service';
 
 const prisma = new PrismaClient();
-const service = new UsuariosService(prisma as never);
+const commercial = new SaasCommercialService(prisma as never, { get: () => undefined } as never);
+const service = new UsuariosService(prisma as never, commercial);
 const userEmail = 'integration-technician@seh.test';
 
 const ids = {
@@ -102,3 +104,4 @@ main().catch((error) => {
 }).finally(async () => {
   await prisma.$disconnect();
 });
+
