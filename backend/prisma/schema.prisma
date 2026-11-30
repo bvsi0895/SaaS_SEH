@@ -91,6 +91,56 @@ enum EstadoAccion {
   VENCIDA
 }
 
+enum TipoActividadTecnica {
+  INSPECCION
+  CAPACITACION
+  INVESTIGACION_ACCIDENTE
+  SEGUIMIENTO
+  SIMULACRO
+  RELEVAMIENTO
+  REUNION
+  OTRA
+}
+
+enum EstadoActividadTecnica {
+  PROGRAMADA
+  EN_CURSO
+  FINALIZADA
+  CANCELADA
+}
+
+enum MomentoUbicacionActividad {
+  INICIO
+  FIN
+}
+
+enum OrigenUbicacionActividad {
+  GPS
+  DISPOSITIVO
+  NO_DISPONIBLE
+}
+
+enum EstadoVerificacionUbicacion {
+  NO_REGISTRADA
+  PENDIENTE
+  VERIFICADA
+  NO_DISPONIBLE
+}
+
+enum FuenteActividadTecnica {
+  WEB
+  MOVIL
+  MOVIL_OFFLINE
+  API
+}
+
+enum TipoEvidenciaActividad {
+  FOTO
+  DOCUMENTO
+  AUDIO
+  OTRO
+}
+
 // ============================================
 // MODELOS
 // ============================================
@@ -113,6 +163,7 @@ model Empresa {
   accionesCorrectivas AccionCorrectiva[]
   organizaciones      OrganizacionEmpresa[]
   establecimientos    Establecimiento[]
+  actividadesTecnicas ActividadTecnica[]
 
   @@map("empresas")
 }
@@ -148,6 +199,8 @@ model Usuario {
   historialHallazgos       HallazgoHistorial[]      @relation("HallazgoHistorialUsuario")
   historialResponsables    HallazgoHistorial[]      @relation("HallazgoHistorialResponsable")
   membresiasOrganizacion   OrganizacionMiembro[]
+  actividadesTecnicas      ActividadTecnica[]       @relation("ActividadTecnicaTecnico")
+  actividadesCreadas        ActividadTecnica[]       @relation("ActividadTecnicaCreador")
 
   @@index([email])
   @@index([empresaId])
@@ -243,6 +296,7 @@ model Inspeccion {
   // Relaciones
   items     InspeccionItem[]
   hallazgos Hallazgo[]
+  actividadesTecnicas ActividadTecnica[]
 
   @@index([empresaId])
   @@index([organizacionEmpresaId])
@@ -415,6 +469,7 @@ model Organizacion {
   miembros      OrganizacionMiembro[]
   empresas      OrganizacionEmpresa[]
   checklists    Checklist[]
+  actividadesTecnicas ActividadTecnica[]
   creadaEn      DateTime              @default(now())
   actualizadaEn DateTime              @updatedAt
 
@@ -450,6 +505,7 @@ model OrganizacionEmpresa {
   accesos             AccesoEmpresa[]
   inspecciones        Inspeccion[]
   accionesCorrectivas AccionCorrectiva[]
+  actividadesTecnicas ActividadTecnica[]
 
   @@unique([organizacionId, empresaId])
   @@unique([id, organizacionId, empresaId])
@@ -469,6 +525,7 @@ model Establecimiento {
   empresa      Empresa                 @relation(fields: [empresaId], references: [id])
   accesos      AccesoEstablecimiento[]
   inspecciones Inspeccion[]
+  actividadesTecnicas ActividadTecnica[]
 
   @@unique([empresaId, codigo])
   @@unique([id, empresaId])
@@ -505,4 +562,81 @@ model AccesoEstablecimiento {
   @@index([establecimientoId])
   @@map("accesos_establecimiento")
 }
+
+model ActividadTecnica {
+  id                   String                  @id @default(uuid())
+  tipo                 TipoActividadTecnica
+  estado               EstadoActividadTecnica  @default(PROGRAMADA)
+  fechaProgramada      DateTime?
+  inicio               DateTime?
+  fin                  DateTime?
+  responsableSectorNombre String?
+  responsableSectorCargo String?
+  descripcion          String?
+  observaciones        String?
+  idempotencyKey       String?
+  fuenteRegistro       FuenteActividadTecnica  @default(WEB)
+  version              Int                     @default(1)
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  organizacionId       String
+  empresaId            String
+  organizacionEmpresaId String
+  establecimientoId    String
+  tecnicoId            String
+  creadoPorId          String
+  inspeccionId         String?
+
+  organizacion         Organizacion            @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+  empresa              Empresa                 @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  organizacionEmpresa  OrganizacionEmpresa     @relation(fields: [organizacionEmpresaId, organizacionId, empresaId], references: [id, organizacionId, empresaId], onDelete: Cascade)
+  establecimiento      Establecimiento         @relation(fields: [establecimientoId, empresaId], references: [id, empresaId], onDelete: Cascade)
+  tecnico              Usuario                 @relation("ActividadTecnicaTecnico", fields: [tecnicoId], references: [id])
+  creadoPor            Usuario                 @relation("ActividadTecnicaCreador", fields: [creadoPorId], references: [id])
+  inspeccion           Inspeccion?             @relation(fields: [inspeccionId], references: [id], onDelete: SetNull)
+  ubicaciones          ActividadTecnicaUbicacion[]
+  evidencias           ActividadTecnicaEvidencia[]
+
+  @@unique([organizacionId, idempotencyKey])
+  @@index([organizacionId, empresaId, estado])
+  @@index([organizacionEmpresaId, establecimientoId])
+  @@index([tecnicoId, inicio])
+  @@index([inspeccionId])
+  @@map("actividades_tecnicas")
+}
+
+model ActividadTecnicaUbicacion {
+  id                    String                    @id @default(uuid())
+  momento               MomentoUbicacionActividad
+  latitud               Float?
+  longitud              Float?
+  precisionMetros       Float?
+  origen                OrigenUbicacionActividad
+  estadoVerificacion    EstadoVerificacionUbicacion
+  excepcion             String?
+  registradoEn          DateTime                  @default(now())
+
+  actividadId           String
+  actividad             ActividadTecnica           @relation(fields: [actividadId], references: [id], onDelete: Cascade)
+
+  @@unique([actividadId, momento])
+  @@index([actividadId, registradoEn])
+  @@map("actividades_tecnicas_ubicaciones")
+}
+
+model ActividadTecnicaEvidencia {
+  id             String                  @id @default(uuid())
+  tipo           TipoEvidenciaActividad
+  referencia     String
+  descripcion    String?
+  creadoEn       DateTime                @default(now())
+
+  actividadId    String
+  actividad      ActividadTecnica        @relation(fields: [actividadId], references: [id], onDelete: Cascade)
+
+  @@index([actividadId, creadoEn])
+  @@map("actividades_tecnicas_evidencias")
+}
+
 
