@@ -42,3 +42,16 @@ test("PR35 deja definido el contrato que consumirá el panel SaaS", async () => 
   assert.match(docs, /LEGACY_COMPAT/);
 });
 
+test("PR35 aplica el control comercial al módulo de actividades técnicas", async () => {
+  const [module, guard] = await Promise.all([
+    read("backend/src/actividades-tecnicas/actividades-tecnicas.module.ts"),
+    read("backend/src/auth/guards/jwt-auth.guard.ts"),
+  ]);
+  assert.match(module, /SaasModule/);
+  assert.match(module, /imports:\s*\[[^\]]*SaasModule/);
+  assert.match(guard, /private commercial: SaasCommercialService/);
+  assert.doesNotMatch(guard, /@Optional\(\)\s+private commercial/);
+  assert.match(guard, /assertOperationalAccess/);
+});
+
+
