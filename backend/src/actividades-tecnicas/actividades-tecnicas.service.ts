@@ -120,7 +120,9 @@ export class ActividadesTecnicasService {
         organizacionMiembro: {
           usuarioId: tecnicoId,
           activa: true,
-          usuario: { activo: true, empresaId: context.empresaId },
+          // La empresa legacy de Usuario no determina el contexto vigente.
+          // La autorización efectiva proviene de este acceso organizacional.
+          usuario: { activo: true },
         },
         establecimientos: {
           some: {
@@ -226,6 +228,44 @@ export class ActividadesTecnicasService {
     await this.assertEstablishmentAccess(context, activity.establecimientoId);
   }
 
+  private async resolveIdempotentActivity(
+    existing: {
+      id: string;
+      organizacionId: string;
+      empresaId: string;
+      organizacionEmpresaId: string;
+      establecimientoId: string;
+      tecnicoId: string;
+      tipo: TipoActividadTecnica;
+      inspeccionId: string | null;
+    },
+    dto: CreateActividadTecnicaDto,
+    tecnicoId: string,
+    context: ActivityContext,
+  ) {
+    if (
+      existing.organizacionId !== context.organizacionId ||
+      existing.empresaId !== context.empresaId ||
+      existing.organizacionEmpresaId !== context.organizacionEmpresaId ||
+      existing.establecimientoId !== dto.establecimientoId ||
+      existing.tecnicoId !== tecnicoId ||
+      existing.tipo !== dto.tipo ||
+      (dto.inspeccionId !== undefined &&
+        existing.inspeccionId !== dto.inspeccionId)
+    ) {
+      throw new ConflictException(
+        "La clave idempotente ya fue utilizada para otra actividad",
+      );
+    }
+    await this.assertEstablishmentAccess(context, existing.establecimientoId);
+    await this.assertTechnicianAssignment(
+      context,
+      existing.tecnicoId,
+      existing.establecimientoId,
+    );
+    return existing;
+  }
+
   private locationData(
     location: UbicacionActividadDto | undefined,
     required: boolean,
@@ -306,16 +346,12 @@ export class ActividadesTecnicasService {
         include: this.activityInclude,
       });
       if (existing) {
-        if (
-          existing.empresaId !== context.empresaId ||
-          existing.tecnicoId !== tecnicoId ||
-          existing.establecimientoId !== dto.establecimientoId
-        ) {
-          throw new ConflictException(
-            "La clave idempotente ya fue utilizada para otra actividad",
-          );
-        }
-        return existing;
+        return this.resolveIdempotentActivity(
+          existing,
+          dto,
+          tecnicoId,
+          context,
+        );
       }
     }
 
@@ -357,7 +393,14 @@ export class ActividadesTecnicasService {
           },
           include: this.activityInclude,
         });
-        if (existing) return existing;
+        if (existing) {
+          return this.resolveIdempotentActivity(
+            existing,
+            dto,
+            tecnicoId,
+            context,
+          );
+        }
       }
       throw error;
     }
@@ -373,8 +416,19 @@ export class ActividadesTecnicasService {
           )
         : undefined;
     if (establishmentScope && establishmentScope.length === 0) return [];
+    if (
+      filters.establecimientoId &&
+      establishmentScope &&
+      !establishmentScope.includes(filters.establecimientoId)
+    )
+      return [];
     const tecnicoId =
       context.rol === Rol.TECNICO ? context.usuarioId : filters.tecnicoId;
+    const establishmentFilter = filters.establecimientoId
+      ? { establecimientoId: filters.establecimientoId }
+      : establishmentScope
+        ? { establecimientoId: { in: establishmentScope } }
+        : {};
     return this.prisma.actividadTecnica.findMany({
       where: {
         organizacionId: context.organizacionId,
@@ -383,12 +437,7 @@ export class ActividadesTecnicasService {
         ...(tecnicoId ? { tecnicoId } : {}),
         ...(filters.estado ? { estado: filters.estado } : {}),
         ...(filters.tipo ? { tipo: filters.tipo } : {}),
-        ...(filters.establecimientoId
-          ? { establecimientoId: filters.establecimientoId }
-          : {}),
-        ...(establishmentScope
-          ? { establecimientoId: { in: establishmentScope } }
-          : {}),
+        ...establishmentFilter,
         ...(filters.fechaDesde || filters.fechaHasta
           ? {
               inicio: {
@@ -528,9 +577,28 @@ export class ActividadesTecnicasService {
         "La actividad no puede cancelarse en su estado actual",
       );
     }
-    return this.prisma.actividadTecnica.update({
-      where: { id },
+    const updated = await this.prisma.actividadTecnica.updateMany({
+      where: {
+        id,
+        organizacionId: context.organizacionId,
+        empresaId: context.empresaId,
+        organizacionEmpresaId: context.organizacionEmpresaId,
+        estado: {
+          in: [
+            EstadoActividadTecnica.PROGRAMADA,
+            EstadoActividadTecnica.EN_CURSO,
+          ],
+        },
+      },
       data: { estado: EstadoActividadTecnica.CANCELADA },
+    });
+    if (updated.count !== 1) {
+      throw new ConflictException(
+        "La actividad ya fue finalizada, cancelada o modificada",
+      );
+    }
+    return this.prisma.actividadTecnica.findUniqueOrThrow({
+      where: { id },
       include: this.activityInclude,
     });
   }
