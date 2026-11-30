@@ -3,6 +3,7 @@ import {
   UnauthorizedException,
   ConflictException,
   BadRequestException,
+  InternalServerErrorException,
   Optional,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -25,6 +26,13 @@ export class AuthService {
     private tenancy: TenancyService,
     @Optional() private commercial?: SaasCommercialService,
   ) {}
+
+  private commercialService() {
+    if (!this.commercial) {
+      throw new InternalServerErrorException('La validación comercial no está configurada');
+    }
+    return this.commercial;
+  }
 
   /**
    * Validar credenciales de usuario
@@ -142,7 +150,7 @@ export class AuthService {
     // Crear la identidad y sus accesos dentro de la misma transacción que
     // reserva el cupo del plan comercial.
     const usuario = await this.prisma.$transaction(async (tx) => {
-      await this.commercial?.assertCapacityInTransaction(tx, defaultContext.organizacionId, 'usuarios');
+      await this.commercialService().assertCapacityInTransaction(tx, defaultContext.organizacionId, 'usuarios');
       const created = await tx.usuario.create({
         data: {
           email: registerDto.email.toLowerCase(),
@@ -324,4 +332,5 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 }
+
 
