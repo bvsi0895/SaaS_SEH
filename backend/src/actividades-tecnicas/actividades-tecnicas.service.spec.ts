@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException } from "@nestjs/common";
 import {
   EstadoActividadTecnica,
+  Prisma,
   Rol,
   TipoActividadTecnica,
 } from "@prisma/client";
@@ -120,12 +121,10 @@ describe("ActividadesTecnicasService", () => {
       actividadTecnica: {
         findFirst: jest.fn().mockResolvedValue(null),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        findUniqueOrThrow: jest
-          .fn()
-          .mockResolvedValue({
-            ...activity,
-            estado: EstadoActividadTecnica.EN_CURSO,
-          }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
+          ...activity,
+          estado: EstadoActividadTecnica.EN_CURSO,
+        }),
       },
       actividadTecnicaUbicacion: { upsert: jest.fn() },
     };
@@ -154,6 +153,71 @@ describe("ActividadesTecnicasService", () => {
     await expect(
       service.start("activity-a", { excepcion: "solapamiento" }, context),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it("revalida contexto y autorización cuando recupera una clave después de P2002", async () => {
+    const { service, prisma } = makeService();
+    const uniqueError = new Prisma.PrismaClientKnownRequestError("unique", {
+      code: "P2002",
+      clientVersion: "test",
+    });
+    prisma.actividadTecnica.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        ...activity,
+        establecimientoId: "other-establishment",
+      });
+    prisma.actividadTecnica.create.mockRejectedValue(uniqueError);
+    await expect(
+      service.create(
+        {
+          tipo: TipoActividadTecnica.RELEVAMIENTO,
+          establecimientoId: "est-a",
+          idempotencyKey: "race-1",
+        },
+        context,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it("intersecta el filtro explícito de establecimiento con el ámbito técnico", async () => {
+    const { service, prisma, tenancy } = makeService();
+    tenancy.getEstablishmentScope.mockResolvedValue(["est-a", "est-b"]);
+    prisma.actividadTecnica.findMany.mockResolvedValue([]);
+    await service.list({ establecimientoId: "est-a" }, context);
+    expect(prisma.actividadTecnica.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ establecimientoId: "est-a" }),
+      }),
+    );
+    await expect(
+      service.list({ establecimientoId: "est-c" }, context),
+    ).resolves.toEqual([]);
+    expect(prisma.actividadTecnica.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("no cancela si el estado persistido ya cambió a finalizado", async () => {
+    const { service, prisma } = makeService();
+    prisma.actividadTecnica.findFirst.mockResolvedValue({
+      ...activity,
+      estado: EstadoActividadTecnica.EN_CURSO,
+    });
+    prisma.actividadTecnica.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.cancel("activity-a", context)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(prisma.actividadTecnica.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          estado: {
+            in: [
+              EstadoActividadTecnica.PROGRAMADA,
+              EstadoActividadTecnica.EN_CURSO,
+            ],
+          },
+        }),
+      }),
+    );
   });
 });
 
