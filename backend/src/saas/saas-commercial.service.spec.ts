@@ -14,6 +14,9 @@ describe('SaasCommercialService', () => {
     prisma.suscripcionSaaS.findUnique.mockResolvedValue({ estado: EstadoSuscripcionSaaS.SUSPENDIDA, plan: activePlan });
     await expect(service.assertOperationalAccess('org-a')).rejects.toBeInstanceOf(ForbiddenException);
 
+    prisma.suscripcionSaaS.findUnique.mockResolvedValue({ estado: EstadoSuscripcionSaaS.CANCELADA, plan: activePlan });
+    await expect(service.assertOperationalAccess('org-a')).rejects.toBeInstanceOf(ForbiddenException);
+
     prisma.suscripcionSaaS.findUnique.mockResolvedValue({
       estado: EstadoSuscripcionSaaS.TRIAL,
       pruebaFinalizaEn: new Date(Date.now() - 60_000),
@@ -61,4 +64,5 @@ describe('SaasCommercialService', () => {
     }));
   });
 });
+
 
