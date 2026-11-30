@@ -36,5 +36,9 @@ No se realiza seguimiento permanente. Como máximo se guarda un snapshot al inic
 - `SUPERVISOR` y `ADMIN_EMPRESA`: pueden crear en nombre de un técnico autorizado y administrar actividades del contexto activo.
 - Un técnico de otra consultora, aun cuando ambas atiendan la misma empresa, no puede consultar ni crear actividades del contexto ajeno.
 
+La autorización del técnico se resuelve por `AccesoEmpresa` y `AccesoEstablecimiento`. El campo legacy `Usuario.empresaId` no puede revocar un acceso organizacional vigente a otra empresa cliente.
+
+Los filtros de establecimiento se intersectan con el ámbito autorizado: pedir un establecimiento no asignado devuelve una lista vacía y nunca amplía la consulta. Las transiciones de cierre y cancelación son condicionales en la base; si finalización y cancelación compiten, sólo una puede modificar el estado terminal.
+
 La aplicación móvil no se modifica en esta etapa. Deberá conservar la clave idempotente local, enviar primero la creación y luego las transiciones de inicio/cierre, y solicitar ubicación sólo mientras la actividad esté activa.
 
