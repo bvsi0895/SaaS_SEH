@@ -60,7 +60,7 @@ async function main() {
         {
           id: ids.suscripcionA,
           organizacionId: ids.organizacionA,
-          planId: '00000000-0000-0000-0000-000000000351',
+        planId: '00000000-0000-4000-8000-000000000351',
           estado: EstadoSuscripcionSaaS.ACTIVA,
         },
         {
