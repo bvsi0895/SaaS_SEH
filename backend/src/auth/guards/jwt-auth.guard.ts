@@ -1,4 +1,4 @@
-import { Injectable, ExecutionContext, UnauthorizedException, Optional } from '@nestjs/common';
+import { Injectable, ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
@@ -16,7 +16,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   constructor(
     private reflector: Reflector,
     private tenancy: TenancyService,
-    @Optional() private commercial?: SaasCommercialService,
+    private commercial: SaasCommercialService,
   ) {
     super();
   }
@@ -55,7 +55,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (!allowCommercialRecovery && this.commercial) {
+    if (!allowCommercialRecovery) {
       await this.commercial.assertOperationalAccess(request.user.organizacionId);
     }
     return allowed;
@@ -68,4 +68,5 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     return user;
   }
 }
+
 
