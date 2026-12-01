@@ -69,7 +69,7 @@ test('permite iniciar una demo para una consultora sin suscripción', async ({ p
   await page.getByRole('button', { name: 'Iniciar demo' }).click();
   await page.getByLabel('Motivo').fill('Demo inicial aprobada');
   await page.getByRole('button', { name: 'Confirmar' }).click();
-  await expect(page.getByText('En demo')).toBeVisible();
+  await expect(page.getByText('En demo').first()).toBeVisible();
 });
 
 test('limpia el caché al cambiar de superadministrador a usuario operativo en la misma sesión', async ({ page }) => {
