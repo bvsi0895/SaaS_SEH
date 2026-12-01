@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   Box,
@@ -32,9 +33,12 @@ import {
   Person as PersonIcon,
   Logout as LogoutIcon,
   ChevronLeft as ChevronLeftIcon,
+  AdminPanelSettings as AdminPanelSettingsIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
 import OrganizationLogo from '../components/common/OrganizationLogo';
+import { saasApi } from '../api/saas';
+import { queryKeys } from '../queryKeys';
 
 const DRAWER_WIDTH = 260;
 
@@ -57,6 +61,7 @@ export default function MainLayout() {
   const [drawerOpen, setDrawerOpen] = useState(!isMobile);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const { user, logout, contextos, activeContextId, selectContext } = useAuth();
+  const saasAccess = useQuery({ queryKey: queryKeys.saasAdminAccess(user?.id), queryFn: saasApi.listPlans, enabled: !!user?.id });
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -86,6 +91,7 @@ export default function MainLayout() {
   };
 
   const isAdmin = user?.rol === 'ADMIN_EMPRESA' || user?.rol === 'SUPERVISOR';
+  const isSaasAdmin = saasAccess.isSuccess;
 
   const drawer = (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -159,6 +165,29 @@ export default function MainLayout() {
             ))}
           </>
         )}
+        {isSaasAdmin && (
+          <>
+            <Divider sx={{ my: 1 }} />
+            <ListItem disablePadding sx={{ mb: 0.5 }}>
+              <ListItemButton
+                selected={location.pathname.startsWith('/saas-admin')}
+                onClick={() => handleNavigate('/saas-admin')}
+                sx={{
+                  borderRadius: 2,
+                  '&.Mui-selected': {
+                    backgroundColor: 'secondary.main',
+                    color: 'white',
+                    '&:hover': { backgroundColor: 'secondary.dark' },
+                    '& .MuiListItemIcon-root': { color: 'white' },
+                  },
+                }}
+              >
+                <ListItemIcon sx={{ minWidth: 40 }}><AdminPanelSettingsIcon /></ListItemIcon>
+                <ListItemText primary="Administración SaaS" />
+              </ListItemButton>
+            </ListItem>
+          </>
+        )}
       </List>
       <Divider />
       <Box sx={{ p: 2 }}>
@@ -211,7 +240,7 @@ export default function MainLayout() {
               ))}
             </Select>
           )}
-          <IconButton color="inherit" onClick={handleMenuOpen}>
+          <IconButton color="inherit" aria-label="Abrir menú de usuario" onClick={handleMenuOpen}>
             <Avatar sx={{ width: 32, height: 32, bgcolor: 'secondary.main' }}>
               {user?.nombre?.charAt(0).toUpperCase()}
             </Avatar>

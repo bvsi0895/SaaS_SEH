@@ -146,7 +146,7 @@ export class SaasCommercialService {
     });
   }
 
-  async startTrial(organizacionId: string, actorUsuarioId: string, planId?: string, requestedDays?: number) {
+  async startTrial(organizacionId: string, actorUsuarioId: string, planId?: string, requestedDays?: number, motivo?: string) {
     const days = this.getTrialDays(requestedDays);
     return this.prisma.$transaction(async (tx) => {
       const plan = await this.findPlan(tx, planId);
@@ -163,13 +163,13 @@ export class SaasCommercialService {
             data: { id: randomUUID(), organizacionId, planId: plan.id, estado: EstadoSuscripcionSaaS.TRIAL, inicio: now, pruebaFinalizaEn: end },
             include: { plan: true },
           });
-      await this.audit(tx, current || subscription, EventoSuscripcionSaaS.CREADA, actorUsuarioId, { estadoNuevo: EstadoSuscripcionSaaS.TRIAL, planNuevoId: plan.id, motivo: `${days} días de prueba` });
+      await this.audit(tx, current || subscription, EventoSuscripcionSaaS.CREADA, actorUsuarioId, { estadoNuevo: EstadoSuscripcionSaaS.TRIAL, planNuevoId: plan.id, motivo: motivo || `${days} días de prueba` });
       return this.toStatus(subscription);
     });
   }
 
-  async activate(organizacionId: string, actorUsuarioId: string, planId?: string, finPeriodo?: Date) {
-    return this.transition(organizacionId, actorUsuarioId, EstadoSuscripcionSaaS.ACTIVA, EventoSuscripcionSaaS.ACTIVADA, planId, finPeriodo);
+  async activate(organizacionId: string, actorUsuarioId: string, planId?: string, finPeriodo?: Date, motivo?: string) {
+    return this.transition(organizacionId, actorUsuarioId, EstadoSuscripcionSaaS.ACTIVA, EventoSuscripcionSaaS.ACTIVADA, planId, finPeriodo, motivo);
   }
 
   async suspend(organizacionId: string, actorUsuarioId: string, motivo?: string) {
