@@ -68,8 +68,11 @@ const ids = {
 } as const;
 
 const current = new Date();
+// Anchor the fixture to the start of the real current day. Using a fixed day
+// (the 10th) made `pastDue` future-dated when CI ran early in the month, so
+// only the explicit VENCIDA action was counted as overdue.
 const currentDate = new Date(
-  Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), 10, 12),
+  Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), current.getUTCDate()),
 );
 const previousDate = new Date(
   Date.UTC(current.getUTCFullYear(), current.getUTCMonth() - 1, 10, 12),
@@ -655,6 +658,8 @@ async function main() {
         },
       ],
     });
+    assert.ok(pastDue.getTime() < Date.now(), 'pastDue fixture must be earlier than the real current time');
+    assert.ok(futureDue.getTime() > Date.now(), 'futureDue fixture must be later than the real current time');
 
     const mixedFinding = await prisma.hallazgo.findUnique({
       where: { id: ids.h3 },

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authApi } from '../api/auth';
 import type { Usuario, LoginCredentials, RegisterData, ContextoAutorizado } from '../types';
@@ -25,6 +25,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [contextos, setContextos] = useState<ContextoAutorizado[]>([]);
   const [activeContextId, setActiveContextId] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const previousUserId = useRef<string | null>(null);
+
+  const clearSessionCache = useCallback(() => {
+    queryClient.clear();
+  }, [queryClient]);
+
+  useEffect(() => {
+    const currentUserId = user?.id || null;
+    if (previousUserId.current !== null && previousUserId.current !== currentUserId) {
+      clearSessionCache();
+    }
+    previousUserId.current = currentUserId;
+  }, [clearSessionCache, user?.id]);
 
   const loadContexts = useCallback(async (userToSync: Usuario | null = null) => {
     const available = await authApi.getContexts();
@@ -41,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const checkAuth = useCallback(async () => {
+    clearSessionCache();
     const token = localStorage.getItem('accessToken');
     if (!token) {
       setIsLoading(false);
@@ -59,13 +73,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, [loadContexts]);
+  }, [clearSessionCache, loadContexts]);
 
   useEffect(() => {
     checkAuth();
   }, [checkAuth]);
 
   const login = async (credentials: LoginCredentials) => {
+    clearSessionCache();
     const response = await authApi.login(credentials);
     localStorage.setItem('accessToken', response.accessToken);
     localStorage.setItem('refreshToken', response.refreshToken);
@@ -73,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const register = async (data: RegisterData) => {
+    clearSessionCache();
     const response = await authApi.register(data);
     localStorage.setItem('accessToken', response.accessToken);
     localStorage.setItem('refreshToken', response.refreshToken);
@@ -91,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setContextos([]);
       setActiveContextId(null);
+      clearSessionCache();
     }
   };
 
@@ -106,7 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem('activeOrganizacionEmpresaId', contextId);
     setActiveContextId(contextId);
     setUser((currentUser) => syncUserWithContext(currentUser, selectedContext));
-    queryClient.clear();
+    clearSessionCache();
     await loadContexts(user);
   };
 

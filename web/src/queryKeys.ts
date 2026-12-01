@@ -20,6 +20,11 @@ export const queryKeys = {
   finding: (id: string, scope: QueryScope) => ['hallazgo', id, ...scopeSegments(scope)] as const,
   actions: (scope: QueryScope) => ['acciones', ...scopeSegments(scope)] as const,
   action: (id: string, scope: QueryScope) => ['accion', id, ...scopeSegments(scope)] as const,
+  saasAdminAccess: (userId?: string | null) => ['saas-admin-access', userId] as const,
+  saasAdminPlans: (userId?: string | null) => ['saas-admin-plans', userId] as const,
+  saasAdminOrganizations: (userId?: string | null) => ['saas-admin-organizations', userId] as const,
+  saasAdminOrganization: (userId: string | null | undefined, organizationId: string | null) => ['saas-admin-organization', userId, organizationId] as const,
+  saasAdminAudit: (userId: string | null | undefined, organizationId: string | null) => ['saas-admin-audit', userId, organizationId] as const,
 };
 
 async function invalidate(queryClient: QueryClient, keys: QueryKey[]) {

@@ -75,6 +75,10 @@ export function isSaasForbidden(error: unknown) {
   return axios.isAxiosError(error) && error.response?.status === 403;
 }
 
+export function isSaasNotFound(error: unknown) {
+  return axios.isAxiosError(error) && error.response?.status === 404;
+}
+
 export function saasErrorMessage(error: unknown, fallback = 'No se pudo completar la solicitud.') {
   if (axios.isAxiosError<{ message?: string | string[] }>(error)) {
     const message = error.response?.data?.message;

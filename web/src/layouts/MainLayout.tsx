@@ -38,6 +38,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import OrganizationLogo from '../components/common/OrganizationLogo';
 import { saasApi } from '../api/saas';
+import { queryKeys } from '../queryKeys';
 
 const DRAWER_WIDTH = 260;
 
@@ -60,7 +61,7 @@ export default function MainLayout() {
   const [drawerOpen, setDrawerOpen] = useState(!isMobile);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const { user, logout, contextos, activeContextId, selectContext } = useAuth();
-  const saasAccess = useQuery({ queryKey: ['saas-admin-access'], queryFn: saasApi.listPlans });
+  const saasAccess = useQuery({ queryKey: queryKeys.saasAdminAccess(user?.id), queryFn: saasApi.listPlans, enabled: !!user?.id });
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -239,7 +240,7 @@ export default function MainLayout() {
               ))}
             </Select>
           )}
-          <IconButton color="inherit" onClick={handleMenuOpen}>
+          <IconButton color="inherit" aria-label="Abrir menú de usuario" onClick={handleMenuOpen}>
             <Avatar sx={{ width: 32, height: 32, bgcolor: 'secondary.main' }}>
               {user?.nombre?.charAt(0).toUpperCase()}
             </Avatar>

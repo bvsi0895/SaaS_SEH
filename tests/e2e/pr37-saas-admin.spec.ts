@@ -49,3 +49,60 @@ test('un usuario operativo recibe una pantalla de acceso denegado', async ({ pag
   await expect(page.getByText('Acceso denegado. Se requiere una autorización activa de Administrador SaaS.')).toBeVisible();
   await expect(page.getByText('Consultora Centro')).not.toBeVisible();
 });
+
+test('permite iniciar una demo para una consultora sin suscripción', async ({ page }) => {
+  await prepareSession(page);
+  let subscriptionCreated = false;
+  await page.route('**/api/saas/admin/planes', (route) => route.fulfill({ json: [plan] }));
+  await page.route('**/api/saas/admin/organizaciones', (route) => route.fulfill({ json: [{ ...organization, suscripcion: subscriptionCreated ? { ...organization.suscripcion, estado: 'TRIAL', estadoEfectivo: 'TRIAL', pruebaFinalizaEn: '2027-01-16T00:00:00.000Z', finPeriodo: null } : null }] }));
+  await page.route('**/api/saas/admin/organizaciones/org-37', (route) => subscriptionCreated
+    ? route.fulfill({ json: { ...organization.suscripcion, estado: 'TRIAL', estadoEfectivo: 'TRIAL', pruebaFinalizaEn: '2027-01-16T00:00:00.000Z', finPeriodo: null } })
+    : route.fulfill({ status: 404, json: { message: 'La organización no tiene una suscripción comercial' } }));
+  await page.route('**/api/saas/admin/organizaciones/org-37/prueba', async (route) => {
+    subscriptionCreated = true;
+    await route.fulfill({ json: { ...organization.suscripcion, estado: 'TRIAL', estadoEfectivo: 'TRIAL', pruebaFinalizaEn: '2027-01-16T00:00:00.000Z', finPeriodo: null } });
+  });
+
+  await page.goto('/saas-admin');
+  await page.getByRole('button', { name: 'Ver detalle' }).click();
+  await expect(page.getByText('Sin suscripción. Podés iniciar el período de demo para esta consultora.')).toBeVisible();
+  await page.getByRole('button', { name: 'Iniciar demo' }).click();
+  await page.getByLabel('Motivo').fill('Demo inicial aprobada');
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText('En demo')).toBeVisible();
+});
+
+test('limpia el caché al cambiar de superadministrador a usuario operativo en la misma sesión', async ({ page }) => {
+  let currentSession: 'admin' | 'operator' = 'admin';
+  await page.addInitScript(() => {
+    localStorage.setItem('accessToken', 'admin-token');
+    localStorage.setItem('refreshToken', 'admin-refresh');
+  });
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: currentSession === 'operator'
+    ? { id: 'operator-37', email: 'operador@seh.local', nombre: 'Operador', apellido: 'E2E', rol: 'TECNICO', activo: true, empresaId: 'company-a' }
+    : { id: 'saas-admin-37', email: 'central@seh.local', nombre: 'Admin', apellido: 'SaaS', rol: 'TECNICO', activo: true, empresaId: 'company-central' } }));
+  await page.route('**/api/auth/contextos', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 200, json: {} }));
+  await page.route('**/api/auth/login', async (route) => {
+    currentSession = 'operator';
+    await route.fulfill({ json: { accessToken: 'operator-token', refreshToken: 'operator-refresh', usuario: { id: 'operator-37', email: 'operador@seh.local', nombre: 'Operador', apellido: 'E2E', rol: 'TECNICO', activo: true, empresaId: 'company-a' } } });
+  });
+  await page.route('**/api/saas/admin/planes', (route) => currentSession === 'operator'
+    ? route.fulfill({ status: 403, json: { message: 'Se requiere una autorización de administrador SaaS' } })
+    : route.fulfill({ json: [plan] }));
+  await page.route('**/api/saas/admin/organizaciones', (route) => route.fulfill({ json: [organization] }));
+  await page.route('**/api/saas/admin/organizaciones/org-37', (route) => route.fulfill({ json: organization.suscripcion }));
+
+  await page.goto('/saas-admin');
+  await expect(page.getByText('Consultora Centro').first()).toBeVisible();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Abrir menú de usuario' }).click();
+  await page.getByRole('menuitem', { name: 'Cerrar Sesion' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel('Correo electronico').fill('operador@seh.local');
+  await page.getByLabel('Contraseña').fill('not-used-in-mock');
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await page.goto('/saas-admin');
+  await expect(page.getByText('Acceso denegado. Se requiere una autorización activa de Administrador SaaS.')).toBeVisible();
+  await expect(page.getByText('Consultora Centro')).not.toBeVisible();
+});
