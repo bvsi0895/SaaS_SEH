@@ -61,6 +61,7 @@ export interface ActivateSubscriptionInput {
 }
 
 export const saasApi = {
+  getOwnStatus: async () => (await apiClient.get<SaasSubscriptionStatus>('/saas/cuenta/estado')).data,
   listPlans: async () => (await apiClient.get<SaasPlan[]>('/saas/admin/planes')).data,
   listOrganizations: async () => (await apiClient.get<SaasOrganization[]>('/saas/admin/organizaciones')).data,
   getOrganization: async (id: string) => (await apiClient.get<SaasSubscriptionStatus>(`/saas/admin/organizaciones/${id}`)).data,

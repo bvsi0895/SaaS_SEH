@@ -10,6 +10,7 @@ on:
       - 'backend/src/empresas/**'
       - 'backend/src/administracion/**'
       - 'backend/integration/saas-control-plane-postgres.integration.ts'
+      - 'backend/integration/public-registration-postgres.integration.ts'
       - '.github/workflows/saas-control-plane-postgres.yml'
       - 'pnpm-lock.yaml'
 
@@ -53,4 +54,9 @@ jobs:
         run: pnpm --filter seh-backend exec ts-node --transpile-only integration/saas-control-plane-postgres.integration.ts
         env:
           DATABASE_URL: postgresql://seh_saas:seh_saas_password@localhost:5435/seh_saas_test?schema=public
+      - name: Run public consultora registration integration
+        run: pnpm --filter seh-backend exec ts-node --transpile-only integration/public-registration-postgres.integration.ts
+        env:
+          DATABASE_URL: postgresql://seh_saas:seh_saas_password@localhost:5435/seh_saas_test?schema=public
+          NODE_ENV: test
 

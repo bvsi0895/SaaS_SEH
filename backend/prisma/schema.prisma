@@ -194,6 +194,10 @@ model Usuario {
   apellido     String
   rol          Rol       @default(TECNICO)
   activo       Boolean   @default(true)
+  requiereVerificacionEmail Boolean  @default(false)
+  emailVerificadoEn DateTime?
+  terminosAceptadosEn DateTime?
+  privacidadAceptadaEn DateTime?
   tokenVersion Int       @default(0)
   ultimoAcceso DateTime?
   refreshToken String? // Para JWT refresh
@@ -218,6 +222,7 @@ model Usuario {
   historialResponsables    HallazgoHistorial[]      @relation("HallazgoHistorialResponsable")
   membresiasOrganizacion   OrganizacionMiembro[]
   administradoresSaaS      AdministradorSaaS[]
+  verificacionesCorreo     VerificacionCorreo[]
   auditoriaSuscripcionesSaaS AuditoriaSuscripcionSaaS[]
   actividadesTecnicas      ActividadTecnica[]       @relation("ActividadTecnicaTecnico")
   actividadesCreadas        ActividadTecnica[]       @relation("ActividadTecnicaCreador")
@@ -225,6 +230,20 @@ model Usuario {
   @@index([email])
   @@index([empresaId])
   @@map("usuarios")
+}
+
+model VerificacionCorreo {
+  id        String    @id @default(uuid())
+  usuarioId String
+  tokenHash String    @unique
+  expiraEn  DateTime
+  usadoEn   DateTime?
+  creadoEn  DateTime  @default(now())
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, expiraEn])
+  @@index([usadoEn])
+  @@map("verificaciones_correo")
 }
 
 model Checklist {

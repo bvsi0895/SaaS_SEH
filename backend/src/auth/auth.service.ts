@@ -4,18 +4,20 @@ import {
   ConflictException,
   BadRequestException,
   InternalServerErrorException,
+  ServiceUnavailableException,
   Optional,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
-import { createHash, randomUUID, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { LoginDto, RegisterDto, AuthResponseDto } from './dto';
+import { LoginDto, RegisterDto, AuthResponseDto, RegisterConsultoraDto, PublicRegistrationResponseDto, ResendVerificationDto } from './dto';
 import { JwtPayload } from './strategies/jwt.strategy';
-import { EstadoRelacionEmpresa, Rol, RolOrganizacion } from '@prisma/client';
+import { EstadoRelacionEmpresa, EstadoSuscripcionSaaS, EventoSuscripcionSaaS, Prisma, Rol, RolOrganizacion, TipoOrganizacion } from '@prisma/client';
 import { TenancyService } from '../tenancy/tenancy.service';
 import { SaasCommercialService } from '../saas/saas-commercial.service';
+import { VerificationEmailService } from './verification-email.service';
 
 @Injectable()
 export class AuthService {
@@ -25,6 +27,7 @@ export class AuthService {
     private configService: ConfigService,
     private tenancy: TenancyService,
     @Optional() private commercial?: SaasCommercialService,
+    @Optional() private verificationEmail?: VerificationEmailService,
   ) {}
 
   private commercialService() {
@@ -63,6 +66,10 @@ export class AuthService {
 
     if (!usuario.activo) {
       throw new UnauthorizedException('Usuario desactivado');
+    }
+
+    if (usuario.requiereVerificacionEmail && !usuario.emailVerificadoEn) {
+      throw new UnauthorizedException('Verifique su correo electrónico antes de iniciar sesión');
     }
 
     if (!usuario.empresa.activa) {
@@ -211,6 +218,164 @@ export class AuthService {
         activo: usuario.activo,
       },
     };
+  }
+
+  private publicRegistrationMessage(): PublicRegistrationResponseDto {
+    return { message: 'Si los datos son válidos, recibirás un correo para verificar tu cuenta.' };
+  }
+
+  private verificationTtlMs() {
+    const minutes = Number(this.configService.get<string>('EMAIL_VERIFICATION_TTL_MINUTES') || 60);
+    return (Number.isInteger(minutes) && minutes >= 5 && minutes <= 1440 ? minutes : 60) * 60 * 1000;
+  }
+
+  private verificationCooldownMs() {
+    const seconds = Number(this.configService.get<string>('EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS') || 60);
+    return (Number.isInteger(seconds) && seconds >= 10 && seconds <= 3600 ? seconds : 60) * 1000;
+  }
+
+  private hashVerificationToken(rawToken: string) {
+    return createHash('sha256').update(rawToken, 'utf8').digest('hex');
+  }
+
+  private async createVerificationToken(tx: Prisma.TransactionClient, usuarioId: string) {
+    const rawToken = randomBytes(32).toString('hex');
+    const now = new Date();
+    await tx.verificacionCorreo.updateMany({
+      where: { usuarioId, usadoEn: null },
+      data: { usadoEn: now },
+    });
+    await tx.verificacionCorreo.create({
+      data: {
+        id: randomUUID(),
+        usuarioId,
+        tokenHash: this.hashVerificationToken(rawToken),
+        expiraEn: new Date(now.getTime() + this.verificationTtlMs()),
+      },
+    });
+    return rawToken;
+  }
+
+  /** Registro separado del flujo legacy de técnicos: crea una consultora completa. */
+  async registerConsultora(dto: RegisterConsultoraDto): Promise<PublicRegistrationResponseDto> {
+    if (dto.password !== dto.passwordConfirmation) {
+      throw new BadRequestException('Las contraseñas no coinciden');
+    }
+
+    const email = dto.email.trim().toLowerCase();
+    const hashedPassword = await bcrypt.hash(dto.password, 12);
+    let registration: { email: string; nombre: string; token: string } | null = null;
+
+    try {
+      registration = await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.usuario.findUnique({ where: { email }, select: { id: true } });
+        // Respuesta pública uniforme: no confirmamos si una cuenta ya existe.
+        if (existing) return null;
+
+        const plan = await tx.planSaaS.findFirst({ where: { codigo: 'DEMO_15_DIAS', activo: true } });
+        if (!plan) throw new BadRequestException('El registro de consultoras no está disponible');
+
+        const now = new Date();
+        const organization = await tx.organizacion.create({
+          data: { id: randomUUID(), nombre: dto.nombreConsultora, tipo: TipoOrganizacion.CONSULTORA, emailContacto: email, activa: true },
+        });
+        const company = await tx.empresa.create({
+          data: { id: randomUUID(), nombre: dto.nombreConsultora, email, activa: true },
+        });
+        const relation = await tx.organizacionEmpresa.create({
+          data: { id: randomUUID(), organizacionId: organization.id, empresaId: company.id },
+        });
+        const user = await tx.usuario.create({
+          data: {
+            id: randomUUID(), email, password: hashedPassword, nombre: dto.nombre, apellido: dto.apellido,
+            rol: Rol.ADMIN_EMPRESA, activo: false, empresaId: company.id,
+            requiereVerificacionEmail: true, terminosAceptadosEn: now, privacidadAceptadaEn: now,
+          },
+        });
+        const member = await tx.organizacionMiembro.create({
+          data: { id: randomUUID(), organizacionId: organization.id, usuarioId: user.id, rol: RolOrganizacion.OWNER, activa: true },
+        });
+        await tx.accesoEmpresa.create({
+          data: {
+            id: randomUUID(), organizacionEmpresaId: relation.id, organizacionMiembroId: member.id,
+            organizacionId: organization.id, empresaId: company.id, rol: Rol.ADMIN_EMPRESA, activo: true,
+          },
+        });
+        const trialEnds = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000);
+        const subscription = await tx.suscripcionSaaS.create({
+          data: {
+            id: randomUUID(), organizacionId: organization.id, planId: plan.id,
+            estado: EstadoSuscripcionSaaS.TRIAL, inicio: now, pruebaFinalizaEn: trialEnds,
+            motivo: 'Prueba autogestionada de 15 días',
+          },
+        });
+        await tx.auditoriaSuscripcionSaaS.create({
+          data: {
+            id: randomUUID(), suscripcionId: subscription.id, organizacionId: organization.id,
+            actorUsuarioId: user.id, evento: EventoSuscripcionSaaS.CREADA,
+            estadoNuevo: EstadoSuscripcionSaaS.TRIAL, planNuevoId: plan.id,
+            motivo: 'Prueba autogestionada de 15 días',
+          },
+        });
+        const token = await this.createVerificationToken(tx, user.id);
+        return { email, nombre: dto.nombre, token };
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        return this.publicRegistrationMessage();
+      }
+      throw error;
+    }
+
+    if (!registration) return this.publicRegistrationMessage();
+    if (!this.verificationEmail) throw new InternalServerErrorException('El servicio de correo no está configurado');
+    try {
+      await this.verificationEmail.sendVerification(registration.email, registration.nombre, registration.token);
+    } catch {
+      throw new ServiceUnavailableException('No se pudo enviar el correo de verificación. Intentá nuevamente en unos minutos.');
+    }
+    return this.publicRegistrationMessage();
+  }
+
+  async verifyEmail(rawToken: string) {
+    const tokenHash = this.hashVerificationToken(rawToken);
+    const candidate = await this.prisma.verificacionCorreo.findUnique({ where: { tokenHash } });
+    const now = new Date();
+    if (!candidate || candidate.usadoEn || candidate.expiraEn <= now) {
+      throw new BadRequestException('El enlace de verificación no es válido o expiró');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.verificacionCorreo.updateMany({
+        where: { id: candidate.id, usadoEn: null, expiraEn: { gt: now } },
+        data: { usadoEn: now },
+      });
+      if (consumed.count !== 1) throw new BadRequestException('El enlace de verificación no es válido o expiró');
+      await tx.usuario.update({
+        where: { id: candidate.usuarioId },
+        data: { activo: true, emailVerificadoEn: now },
+      });
+    });
+    return { message: 'Correo verificado. Ya podés iniciar sesión.' };
+  }
+
+  async resendEmailVerification(dto: ResendVerificationDto): Promise<PublicRegistrationResponseDto> {
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.prisma.usuario.findUnique({ where: { email }, select: { id: true, email: true, nombre: true, requiereVerificacionEmail: true, emailVerificadoEn: true } });
+    if (!user || !user.requiereVerificacionEmail || user.emailVerificadoEn) return this.publicRegistrationMessage();
+
+    const recent = await this.prisma.verificacionCorreo.findFirst({ where: { usuarioId: user.id, usadoEn: null, creadoEn: { gt: new Date(Date.now() - this.verificationCooldownMs()) } }, select: { id: true } });
+    if (recent) return this.publicRegistrationMessage();
+
+    const token = await this.prisma.$transaction((tx) => this.createVerificationToken(tx, user.id));
+    if (this.verificationEmail) {
+      try {
+        await this.verificationEmail.sendVerification(user.email, user.nombre, token);
+      } catch {
+        throw new ServiceUnavailableException('No se pudo enviar el correo de verificación. Intentá nuevamente en unos minutos.');
+      }
+    }
+    return this.publicRegistrationMessage();
   }
 
   /**
