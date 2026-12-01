@@ -42,12 +42,12 @@ export class SaasAdminController {
 
   @Post('organizaciones/:id/prueba')
   startTrial(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') actorId: string, @Body() dto: StartTrialDto) {
-    return this.commercial.startTrial(id, actorId, dto.planId, dto.dias);
+    return this.commercial.startTrial(id, actorId, dto.planId, dto.dias, dto.motivo);
   }
 
   @Post('organizaciones/:id/activar')
   activate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') actorId: string, @Body() dto: ActivateSubscriptionDto) {
-    return this.commercial.activate(id, actorId, dto.planId, dto.finPeriodo ? new Date(dto.finPeriodo) : undefined);
+    return this.commercial.activate(id, actorId, dto.planId, dto.finPeriodo ? new Date(dto.finPeriodo) : undefined, dto.motivo);
   }
 
   @Post('organizaciones/:id/suspender')

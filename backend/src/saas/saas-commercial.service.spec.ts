@@ -58,10 +58,25 @@ describe('SaasCommercialService', () => {
     const prisma = { $transaction: jest.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(tx)) };
     const service = new SaasCommercialService(prisma as never, config as never);
 
-    await service.activate('org-a', 'admin-1');
+    await service.activate('org-a', 'admin-1', undefined, undefined, 'Regularización comercial');
     expect(tx.auditoriaSuscripcionSaaS.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ evento: EventoSuscripcionSaaS.ACTIVADA, estadoNuevo: EstadoSuscripcionSaaS.ACTIVA, actorUsuarioId: 'admin-1' }),
+      data: expect.objectContaining({ evento: EventoSuscripcionSaaS.ACTIVADA, estadoNuevo: EstadoSuscripcionSaaS.ACTIVA, actorUsuarioId: 'admin-1', motivo: 'Regularización comercial' }),
     }));
+  });
+
+  it('keeps trial changes and their audit entry in one transaction', async () => {
+    const tx = {
+      planSaaS: { findFirst: jest.fn().mockResolvedValue({ ...activePlan, codigo: 'DEMO_15_DIAS' }) },
+      suscripcionSaaS: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({ id: 'sub-2', organizacionId: 'org-b', estado: EstadoSuscripcionSaaS.TRIAL, inicio: new Date(), finPeriodo: null, pruebaFinalizaEn: new Date(Date.now() + 86_400_000), motivo: null, plan: activePlan }) },
+      auditoriaSuscripcionSaaS: { create: jest.fn().mockRejectedValue(new Error('audit failed')) },
+    };
+    const prisma = { $transaction: jest.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(tx)) };
+    const service = new SaasCommercialService(prisma as never, config as never);
+
+    await expect(service.startTrial('org-b', 'admin-1', undefined, 7, 'Cortesía aprobada')).rejects.toThrow('audit failed');
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.suscripcionSaaS.create).toHaveBeenCalledTimes(1);
+    expect(tx.auditoriaSuscripcionSaaS.create).toHaveBeenCalledTimes(1);
   });
 });
 

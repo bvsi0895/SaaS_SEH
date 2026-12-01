@@ -13,6 +13,12 @@ export class StartTrialDto {
   @Min(1)
   @Max(365)
   dias?: number;
+
+  @ApiPropertyOptional({ maxLength: 500, description: 'Motivo de la operación administrativa' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  motivo?: string;
 }
 
 export class ActivateSubscriptionDto {
@@ -25,6 +31,12 @@ export class ActivateSubscriptionDto {
   @IsOptional()
   @IsDateString()
   finPeriodo?: string;
+
+  @ApiPropertyOptional({ maxLength: 500, description: 'Motivo de la operación administrativa' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  motivo?: string;
 }
 
 export class SubscriptionReasonDto {

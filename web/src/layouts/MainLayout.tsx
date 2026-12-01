@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   Box,
@@ -32,9 +33,11 @@ import {
   Person as PersonIcon,
   Logout as LogoutIcon,
   ChevronLeft as ChevronLeftIcon,
+  AdminPanelSettings as AdminPanelSettingsIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
 import OrganizationLogo from '../components/common/OrganizationLogo';
+import { saasApi } from '../api/saas';
 
 const DRAWER_WIDTH = 260;
 
@@ -57,6 +60,7 @@ export default function MainLayout() {
   const [drawerOpen, setDrawerOpen] = useState(!isMobile);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const { user, logout, contextos, activeContextId, selectContext } = useAuth();
+  const saasAccess = useQuery({ queryKey: ['saas-admin-access'], queryFn: saasApi.listPlans });
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -86,6 +90,7 @@ export default function MainLayout() {
   };
 
   const isAdmin = user?.rol === 'ADMIN_EMPRESA' || user?.rol === 'SUPERVISOR';
+  const isSaasAdmin = saasAccess.isSuccess;
 
   const drawer = (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -157,6 +162,29 @@ export default function MainLayout() {
                 </ListItemButton>
               </ListItem>
             ))}
+          </>
+        )}
+        {isSaasAdmin && (
+          <>
+            <Divider sx={{ my: 1 }} />
+            <ListItem disablePadding sx={{ mb: 0.5 }}>
+              <ListItemButton
+                selected={location.pathname.startsWith('/saas-admin')}
+                onClick={() => handleNavigate('/saas-admin')}
+                sx={{
+                  borderRadius: 2,
+                  '&.Mui-selected': {
+                    backgroundColor: 'secondary.main',
+                    color: 'white',
+                    '&:hover': { backgroundColor: 'secondary.dark' },
+                    '& .MuiListItemIcon-root': { color: 'white' },
+                  },
+                }}
+              >
+                <ListItemIcon sx={{ minWidth: 40 }}><AdminPanelSettingsIcon /></ListItemIcon>
+                <ListItemText primary="Administración SaaS" />
+              </ListItemButton>
+            </ListItem>
           </>
         )}
       </List>

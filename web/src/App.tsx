@@ -18,6 +18,7 @@ import UsuariosPage from './pages/usuarios/UsuariosPage';
 import PerfilPage from './pages/perfil/PerfilPage';
 import LoadingScreen from './components/common/LoadingScreen';
 import AdministracionPage from './pages/administracion/AdministracionPage';
+import SaasAdminPage from './pages/saas-admin/SaasAdminPage';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -61,6 +62,15 @@ export default function App() {
               <RegisterPage />
             </AuthLayout>
           </PublicRoute>
+        }
+      />
+
+      <Route
+        path="/saas-admin"
+        element={
+          <PrivateRoute>
+            <SaasAdminPage />
+          </PrivateRoute>
         }
       />
 
