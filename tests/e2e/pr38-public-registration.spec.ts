@@ -27,5 +27,5 @@ test('confirma una cuenta mediante el enlace de verificación', async ({ page })
   await page.route('**/api/auth/verify-email', (route) => route.fulfill({ json: { message: 'Correo verificado. Ya podés iniciar sesión.' } }));
   await page.goto('/verificar-correo?token=test-token-12345678901234567890123456789012');
   await expect(page.getByText('Correo confirmado')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ir a iniciar sesión' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ir a iniciar sesión' })).toBeVisible();
 });
