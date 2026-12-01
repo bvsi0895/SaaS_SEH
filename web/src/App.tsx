@@ -4,6 +4,9 @@ import MainLayout from './layouts/MainLayout';
 import AuthLayout from './layouts/AuthLayout';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
+import RegisterConsultoraPage from './pages/auth/RegisterConsultoraPage';
+import PendingVerificationPage from './pages/auth/PendingVerificationPage';
+import VerifyEmailPage from './pages/auth/VerifyEmailPage';
 import DashboardPage from './pages/dashboard/DashboardPage';
 import InspeccionesPage from './pages/inspecciones/InspeccionesPage';
 import InspeccionDetailPage from './pages/inspecciones/InspeccionDetailPage';
@@ -64,6 +67,9 @@ export default function App() {
           </PublicRoute>
         }
       />
+      <Route path="/registrar-consultora" element={<PublicRoute><RegisterConsultoraPage /></PublicRoute>} />
+      <Route path="/registro-consultora/pendiente" element={<PublicRoute><PendingVerificationPage /></PublicRoute>} />
+      <Route path="/verificar-correo" element={<PublicRoute><VerifyEmailPage /></PublicRoute>} />
 
       <Route
         path="/saas-admin"

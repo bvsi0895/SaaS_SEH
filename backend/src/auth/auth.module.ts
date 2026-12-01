@@ -11,6 +11,7 @@ import { RolesGuard } from './guards/roles.guard';
 import { PrismaModule } from '../prisma/prisma.module';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import { SaasModule } from '../saas/saas.module';
+import { VerificationEmailService } from './verification-email.service';
 
 @Module({
   imports: [
@@ -30,7 +31,7 @@ import { SaasModule } from '../saas/saas.module';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, LocalStrategy, JwtAuthGuard, RolesGuard],
+  providers: [AuthService, VerificationEmailService, JwtStrategy, LocalStrategy, JwtAuthGuard, RolesGuard],
   exports: [AuthService, JwtAuthGuard, RolesGuard],
 })
 export class AuthModule {}

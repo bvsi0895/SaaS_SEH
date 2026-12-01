@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiTags,
   ApiOperation,
@@ -15,7 +16,7 @@ import {
   ApiBody,
 } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { LoginDto, RegisterDto, AuthResponseDto, RefreshTokenDto } from './dto';
+import { LoginDto, RegisterDto, AuthResponseDto, RefreshTokenDto, RegisterConsultoraDto, VerifyEmailDto, ResendVerificationDto, PublicRegistrationResponseDto } from './dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
@@ -41,6 +42,35 @@ export class AuthController {
   @ApiResponse({ status: 409, description: 'Email ya registrado' })
   async register(@Body() registerDto: RegisterDto): Promise<AuthResponseDto> {
     return this.authService.register(registerDto);
+  }
+
+  @Public()
+  @Post('register-consultora')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Registrar una consultora con prueba de 15 días' })
+  @ApiResponse({ status: 202, type: PublicRegistrationResponseDto })
+  async registerConsultora(@Body() dto: RegisterConsultoraDto): Promise<PublicRegistrationResponseDto> {
+    return this.authService.registerConsultora(dto);
+  }
+
+  @Public()
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Verificar el correo de una consultora' })
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto.token);
+  }
+
+  @Public()
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Reenviar verificación sin revelar si el correo existe' })
+  @ApiResponse({ status: 202, type: PublicRegistrationResponseDto })
+  async resendVerification(@Body() dto: ResendVerificationDto): Promise<PublicRegistrationResponseDto> {
+    return this.authService.resendEmailVerification(dto);
   }
 
   @Public()

@@ -1,6 +1,17 @@
 import apiClient from './client';
 import type { LoginCredentials, RegisterData, AuthResponse, Usuario, ContextoAutorizado, Establecimiento } from '../types';
 
+export interface RegisterConsultoraInput {
+  nombreConsultora: string;
+  nombre: string;
+  apellido: string;
+  email: string;
+  password: string;
+  passwordConfirmation: string;
+  aceptaTerminos: boolean;
+  aceptaPrivacidad: boolean;
+}
+
 export const authApi = {
   login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
     const response = await apiClient.post<AuthResponse>('/auth/login', credentials);
@@ -11,6 +22,9 @@ export const authApi = {
     const response = await apiClient.post<AuthResponse>('/auth/register', data);
     return response.data;
   },
+  registerConsultora: async (data: RegisterConsultoraInput) => (await apiClient.post<{ message: string }>('/auth/register-consultora', data)).data,
+  verifyEmail: async (token: string) => (await apiClient.post<{ message: string }>('/auth/verify-email', { token })).data,
+  resendVerification: async (email: string) => (await apiClient.post<{ message: string }>('/auth/resend-verification', { email })).data,
 
   logout: async (): Promise<void> => {
     await apiClient.post('/auth/logout');

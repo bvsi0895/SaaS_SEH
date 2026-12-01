@@ -63,6 +63,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Usuario desactivado');
     }
 
+    if (usuario.requiereVerificacionEmail && !usuario.emailVerificadoEn) {
+      throw new UnauthorizedException('Verifique su correo electrónico antes de acceder');
+    }
+
     if (!usuario.empresa.activa) {
       throw new UnauthorizedException('Empresa desactivada');
     }

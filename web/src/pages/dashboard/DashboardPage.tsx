@@ -43,6 +43,7 @@ import PageHeader from '../../components/common/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import EstablishmentSelector from '../../components/common/EstablishmentSelector';
 import { useSnackbar } from '../../contexts/SnackbarContext';
+import { saasApi } from '../../api/saas';
 
 interface KPICardProps {
   title: string;
@@ -128,6 +129,12 @@ export default function DashboardPage() {
   const [generandoInforme, setGenerandoInforme] = useState(false);
   const filters = establecimientoId ? { establecimientoId } : undefined;
   const dashboardScope = { contextId: activeContextId, userId: user?.id, role: user?.rol };
+  const subscriptionQuery = useQuery({
+    queryKey: queryKeys.saasAccountStatus(user?.id),
+    queryFn: saasApi.getOwnStatus,
+    enabled: !!user?.id,
+    retry: false,
+  });
   const kpisQuery = useQuery({
     queryKey: [...queryKeys.dashboard(dashboardScope), 'kpis', establecimientoId],
     queryFn: () => dashboardApi.getKPIs(filters),
@@ -199,6 +206,10 @@ export default function DashboardPage() {
         title={`Bienvenido, ${user?.nombre}`}
         subtitle="Resumen de actividad del sistema"
       />
+      {subscriptionQuery.data?.estadoEfectivo === 'TRIAL' && subscriptionQuery.data.pruebaFinalizaEn && <Alert severity="info" sx={{ mb: 3 }}>
+        <strong>Demo activa.</strong> Quedan {Math.max(0, Math.ceil((new Date(subscriptionQuery.data.pruebaFinalizaEn).getTime() - Date.now()) / 86_400_000))} días de prueba en el plan {subscriptionQuery.data.plan.nombre}.
+      </Alert>}
+      {subscriptionQuery.data?.estadoEfectivo === 'VENCIDA' && <Alert severity="warning" sx={{ mb: 3 }}><strong>La prueba finalizó.</strong> Regularizá la suscripción para continuar operando.</Alert>}
       <Paper sx={{ p: 2, mb: 3 }}>
         <Box
           sx={{

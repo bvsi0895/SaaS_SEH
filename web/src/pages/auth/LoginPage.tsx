@@ -125,6 +125,12 @@ export default function LoginPage() {
             Registrate
           </Link>
         </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          ¿Sos una consultora?{' '}
+          <Link component={RouterLink} to="/registrar-consultora">
+            Comenzá tu demo de 15 días
+          </Link>
+        </Typography>
       </Box>
     </Box>
   );

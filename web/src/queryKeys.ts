@@ -25,6 +25,7 @@ export const queryKeys = {
   saasAdminOrganizations: (userId?: string | null) => ['saas-admin-organizations', userId] as const,
   saasAdminOrganization: (userId: string | null | undefined, organizationId: string | null) => ['saas-admin-organization', userId, organizationId] as const,
   saasAdminAudit: (userId: string | null | undefined, organizationId: string | null) => ['saas-admin-audit', userId, organizationId] as const,
+  saasAccountStatus: (userId?: string | null) => ['saas-account-status', userId] as const,
 };
 
 async function invalidate(queryClient: QueryClient, keys: QueryKey[]) {
