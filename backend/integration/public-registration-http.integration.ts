@@ -52,10 +52,16 @@ async function main() {
     .compile();
   const app = moduleRef.createNestApplication();
   app.setGlobalPrefix('api');
+  app.set('trust proxy', 2);
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   await app.init();
 
   try {
+    const legacyPublic = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({ nombre: 'Legacy', apellido: 'Publico', email, password, rol: 'ADMIN_EMPRESA' });
+    assert.equal(legacyPublic.status, 401, 'el registro legacy no debe aceptar altas públicas');
+
     const mismatch = await request(app.getHttpServer())
       .post('/api/auth/register-consultora')
       .send({ ...payload, passwordConfirmation: 'Different123!' });
@@ -88,6 +94,17 @@ async function main() {
     assert.equal(organization.suscripcionSaaS?.estado, 'TRIAL');
     assert.equal(organization.suscripcionSaaS?.plan.codigo, 'DEMO_15_DIAS');
     assert.ok(organization.suscripcionSaaS?.pruebaFinalizaEn && organization.suscripcionSaaS.pruebaFinalizaEn.getTime() > Date.now());
+
+    const sameIp = await Promise.all(Array.from({ length: 3 }, () => request(app.getHttpServer())
+      .post('/api/auth/refresh')
+      .set('X-Forwarded-For', '203.0.113.20')
+      .send({ refreshToken: 'invalid' })));
+    assert.equal(sameIp.filter((response) => response.status === 429).length, 1, 'el límite global debe contar una IP reenviada');
+    const otherIp = await request(app.getHttpServer())
+      .post('/api/auth/refresh')
+      .set('X-Forwarded-For', '203.0.113.21')
+      .send({ refreshToken: 'invalid' });
+    assert.notEqual(otherIp.status, 429, 'otra IP no debe heredar el cupo de la primera');
     console.log('PR38 HTTP integration passed: DTO mapping, real registration, email verification, demo activation and login');
   } finally {
     await app.close();

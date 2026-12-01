@@ -7,7 +7,8 @@ import { TenancyService } from '../src/tenancy/tenancy.service';
 
 const prisma = new PrismaClient();
 const sent: Array<{ email: string; token: string }> = [];
-const emailSender = { sendVerification: async (email: string, _nombre: string, token: string) => { sent.push({ email, token }); } };
+let emailShouldFail = false;
+const emailSender = { sendVerification: async (email: string, _nombre: string, token: string) => { if (emailShouldFail) throw new Error('SMTP temporalmente no disponible'); sent.push({ email, token }); } };
 const config = { get: (key: string) => ({ JWT_SECRET: 'pr38-secret', JWT_REFRESH_SECRET: 'pr38-refresh', JWT_EXPIRATION: '1h', EMAIL_VERIFICATION_TTL_MINUTES: '60', EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS: '10' } as Record<string, string | undefined>)[key] };
 const jwt = { signAsync: async (_payload: unknown, options: { expiresIn: string }) => options.expiresIn === '30d' ? 'refresh-token' : 'access-token', verifyAsync: async () => ({}) };
 const tenancy = new TenancyService(prisma);
@@ -52,7 +53,7 @@ async function main() {
   assert.ok(organization);
   assert.equal(organization.suscripcionSaaS?.plan.codigo, 'DEMO_15_DIAS');
   assert.equal(organization.suscripcionSaaS?.estado, 'TRIAL');
-  assert.ok(organization.suscripcionSaaS?.pruebaFinalizaEn && organization.suscripcionSaaS.pruebaFinalizaEn.getTime() > Date.now() + 14 * 24 * 60 * 60 * 1000);
+  assert.equal(organization.suscripcionSaaS?.pruebaFinalizaEn, null, 'la demo todavía no corre antes de verificar');
   const unverified = await prisma.usuario.findUniqueOrThrow({ where: { email } });
   assert.equal(unverified.activo, false);
   await assert.rejects(auth.login({ email, password: first.password }), (error: unknown) => error instanceof UnauthorizedException);
@@ -60,7 +61,21 @@ async function main() {
   await auth.verifyEmail(sent[0].token);
   const verified = await prisma.usuario.findUniqueOrThrow({ where: { email } });
   assert.equal(verified.activo, true);
+  const started = await prisma.suscripcionSaaS.findUniqueOrThrow({ where: { organizacionId: organization.id } });
+  assert.ok(started.inicio.getTime() >= verified.emailVerificadoEn!.getTime() - 1000);
+  assert.ok(started.pruebaFinalizaEn && started.pruebaFinalizaEn.getTime() > Date.now() + 14 * 24 * 60 * 60 * 1000);
   await assert.doesNotReject(auth.login({ email, password: first.password }));
+
+  const failedEmail = `pr38-failed-${randomUUID()}@seh.test`;
+  emailShouldFail = true;
+  await auth.registerConsultora(registration(failedEmail, `PR38 Consultora ${randomUUID()}`));
+  emailShouldFail = false;
+  assert.equal(await prisma.organizacion.count({ where: { emailContacto: failedEmail } }), 1, 'un fallo SMTP no debe crear duplicados');
+  const failedUser = await prisma.usuario.findUniqueOrThrow({ where: { email: failedEmail } });
+  assert.ok(await prisma.verificacionCorreo.findFirst({ where: { usuarioId: failedUser.id, usadoEn: { not: null } } }));
+  await auth.resendEmailVerification({ email: failedEmail });
+  assert.equal(sent.length, 2, 'el reenvío debe recuperar un registro persistido tras fallar SMTP');
+  await auth.verifyEmail(sent[1].token);
 
   await auth.registerConsultora(first);
   assert.equal((await prisma.organizacion.count({ where: { emailContacto: email } })), 1, 'un email duplicado no debe crear otro tenant');
@@ -86,6 +101,7 @@ async function main() {
   assert.equal(await prisma.organizacion.count({ where: { emailContacto: concurrentEmail } }), 1, 'registro concurrente no debe crear tenants parciales');
 
   await cleanup();
+  emailShouldFail = false;
   console.log('PR38 public registration PostgreSQL integration passed: transactional tenant, 15-day trial, verification, duplicates, expiration, isolation and concurrency');
 }
 

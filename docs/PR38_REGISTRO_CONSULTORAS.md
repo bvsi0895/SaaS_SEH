@@ -2,10 +2,10 @@
 
 ## Flujo
 
-1. `POST /api/auth/register-consultora` valida los datos, acepta términos y privacidad y crea, en una única transacción, la organización, su empresa operativa inicial, el vínculo multiempresa, el usuario `OWNER`, el acceso `ADMIN_EMPRESA`, la suscripción `TRIAL` de 15 días y su auditoría.
+1. `POST /api/auth/register-consultora` valida los datos, acepta términos y privacidad y crea, en una única transacción, la organización, su empresa operativa inicial, el vínculo multiempresa, el usuario `OWNER`, el acceso `ADMIN_EMPRESA` y la suscripción `TRIAL` pendiente de verificación.
 2. El usuario queda inactivo hasta verificar su correo. La respuesta pública es uniforme y no confirma si un correo ya existe.
-3. El enlace se envía a `PUBLIC_WEB_URL/verificar-correo?token=...`. Sólo se persiste el hash SHA-256 del token; el valor original se envía una vez por SMTP.
-4. `POST /api/auth/verify-email` consume el token de forma atómica. Un token vencido, inválido o reutilizado no habilita el acceso.
+3. El enlace se envía a `PUBLIC_WEB_URL/verificar-correo?token=...`. Sólo se persiste el hash SHA-256 del token; el valor original se envía una vez por SMTP. Si SMTP falla, el token se invalida y el reenvío recupera el registro existente sin crear otro tenant.
+4. `POST /api/auth/verify-email` consume el token de forma atómica, habilita el usuario y arranca una única demo de 15 días. Un token vencido, inválido o reutilizado no habilita el acceso.
 5. `POST /api/auth/resend-verification` permite reenvío controlado sin enumerar cuentas. El enfriamiento se configura con `EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS`.
 
 El registro público de técnicos (`POST /api/auth/register`) conserva su contrato legacy y no crea consultoras.
@@ -33,6 +33,7 @@ En producción `SMTP_HOST` es obligatorio. En desarrollo/test sin SMTP, el servi
 - Los endpoints públicos tienen límites específicos de Throttler además del límite global.
 - La unicidad de `usuarios.email` y el manejo transaccional de `P2002` protegen contra duplicados y carreras concurrentes.
 - El cliente no envía ni decide `organizacionId`, roles ni plan: el backend asigna `OWNER`, `ADMIN_EMPRESA` y `DEMO_15_DIAS`.
+- La aceptación guarda las versiones `CURRENT_TERMS_VERSION` y `CURRENT_PRIVACY_VERSION` junto con sus fechas.
 - La verificación no entrega tokens JWT. El login y la estrategia JWT bloquean cuentas pendientes.
 - `organizacionId` y `empresaId` se generan en servidor; la consulta y el contexto operativo quedan restringidos por las relaciones creadas en la transacción.
 - La suscripción vencida se proyecta como `VENCIDA` mediante el estado efectivo existente y el dashboard muestra la indicación de regularización.

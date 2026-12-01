@@ -24,7 +24,7 @@ describe('AuthService public consultora registration', () => {
     service = new AuthService(prisma, jwt as never, config as never, tenancy as never, undefined, email as never);
   });
 
-  it('creates an isolated owner, context and 15-day trial in one transaction', async () => {
+  it('creates an isolated owner, context and pending 15-day trial in one transaction', async () => {
     const tx = {
       usuario: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({ id: 'user-1' }) },
       organizacion: { create: jest.fn().mockResolvedValue({ id: 'org-1' }) },
@@ -44,7 +44,7 @@ describe('AuthService public consultora registration', () => {
     expect(tx.organizacion.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ nombre: dto.nombreConsultora, tipo: 'CONSULTORA' }) }));
     expect(tx.organizacionMiembro.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ rol: 'OWNER' }) }));
     expect(tx.accesoEmpresa.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ rol: 'ADMIN_EMPRESA' }) }));
-    expect(tx.suscripcionSaaS.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ planId: 'demo-plan', estado: 'TRIAL', pruebaFinalizaEn: expect.any(Date) }) }));
+    expect(tx.suscripcionSaaS.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ planId: 'demo-plan', estado: 'TRIAL', pruebaFinalizaEn: null }) }));
     expect(tx.auditoriaSuscripcionSaaS.create).toHaveBeenCalledTimes(1);
     expect(email.sendVerification).toHaveBeenCalledWith(dto.email, dto.nombre, expect.stringMatching(/^[a-f0-9]{64}$/));
   });
@@ -63,11 +63,22 @@ describe('AuthService public consultora registration', () => {
     const rawToken = 'a'.repeat(64);
     const prismaVerification = { id: 'verification-1', usuarioId: 'user-1', tokenHash: createHash('sha256').update(rawToken).digest('hex'), expiraEn: new Date(Date.now() + 60_000), usadoEn: null };
     prisma.verificacionCorreo = { findUnique: jest.fn().mockResolvedValue(prismaVerification) };
-    const tx = { verificacionCorreo: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) }, usuario: { update: jest.fn() } };
+    const tx = {
+      verificacionCorreo: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      usuario: { update: jest.fn() },
+      organizacionMiembro: { findFirst: jest.fn().mockResolvedValue({ organizacionId: 'org-1' }) },
+      suscripcionSaaS: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'subscription-1', organizacionId: 'org-1', planId: 'demo-plan', estado: 'TRIAL', pruebaFinalizaEn: null, plan: { codigo: 'DEMO_15_DIAS' } }),
+        update: jest.fn(),
+      },
+      auditoriaSuscripcionSaaS: { create: jest.fn() },
+    };
     prisma.$transaction = jest.fn((callback: (client: unknown) => Promise<unknown>) => callback(tx));
 
     await expect(service.verifyEmail(rawToken)).resolves.toEqual({ message: 'Correo verificado. Ya podés iniciar sesión.' });
     expect(tx.usuario.update).toHaveBeenCalledWith({ where: { id: 'user-1' }, data: expect.objectContaining({ activo: true, emailVerificadoEn: expect.any(Date) }) });
+    expect(tx.suscripcionSaaS.update).toHaveBeenCalledWith(expect.objectContaining({ where: { organizacionId: 'org-1' }, data: expect.objectContaining({ inicio: expect.any(Date), pruebaFinalizaEn: expect.any(Date) }) }));
+    expect(tx.auditoriaSuscripcionSaaS.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ evento: 'TRIAL_INICIADA' }) }));
 
     tx.verificacionCorreo.updateMany.mockResolvedValue({ count: 0 });
     await expect(service.verifyEmail(rawToken)).rejects.toBeInstanceOf(BadRequestException);
