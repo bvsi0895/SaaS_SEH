@@ -40,3 +40,5 @@ En producción `SMTP_HOST` es obligatorio. En desarrollo/test sin SMTP, el servi
 ## Variables y operación
 
 La migración `20261201150000_add_public_consultora_registration` agrega los datos de aceptación y el almacén de hashes de verificación. Debe aplicarse con el flujo normal de migraciones del entorno correspondiente; no se ejecuta desde este PR en producción.
+
+La integración `backend/integration/public-registration-http.integration.ts` levanta NestJS con PostgreSQL real y comprueba el contrato HTTP completo: rechazo de confirmación distinta, alta `202`, bloqueo previo, verificación, activación de la demo y login.

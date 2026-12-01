@@ -27,9 +27,11 @@ export default function RegisterConsultoraPage() {
     setServerError(null);
     setSubmitting(true);
     try {
-      const payload = Object.fromEntries(
-        Object.entries(data).filter(([key]) => key !== 'confirmPassword'),
-      ) as RegisterConsultoraInput;
+      const { confirmPassword, ...formData } = data;
+      const payload: RegisterConsultoraInput = {
+        ...formData,
+        passwordConfirmation: confirmPassword,
+      };
       await authApi.registerConsultora(payload);
       navigate('/registro-consultora/pendiente', { replace: true, state: { email: data.email } });
     } catch (error: any) {

@@ -20,7 +20,14 @@ test('permite registrar una consultora y muestra la pantalla de verificación pe
 
   await expect(page).toHaveURL(/\/registro-consultora\/pendiente$/);
   await expect(page.getByText('Revisá tu correo')).toBeVisible();
-  expect(payload).toMatchObject({ nombreConsultora: 'Consultora Horizonte', aceptaTerminos: true, aceptaPrivacidad: true });
+  expect(payload).toMatchObject({
+    nombreConsultora: 'Consultora Horizonte',
+    password: 'Password123!',
+    passwordConfirmation: 'Password123!',
+    aceptaTerminos: true,
+    aceptaPrivacidad: true,
+  });
+  expect(payload).not.toHaveProperty('confirmPassword');
 });
 
 test('confirma una cuenta mediante el enlace de verificación', async ({ page }) => {

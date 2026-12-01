@@ -30,12 +30,14 @@ test('PR38 crea el tenant, la demo y la verificación sin reutilizar el registro
 });
 
 test('PR38 documenta SMTP, vencimiento, reenvío y límites públicos', async () => {
-  const [env, docs, e2e, api, dashboard] = await Promise.all([
+  const [env, docs, e2e, api, dashboard, form, httpIntegration] = await Promise.all([
     read('backend/.env.example'),
     read('docs/PR38_REGISTRO_CONSULTORAS.md'),
     read('tests/e2e/pr38-public-registration.spec.ts'),
     read('web/src/api/auth.ts'),
     read('web/src/pages/dashboard/DashboardPage.tsx'),
+    read('web/src/pages/auth/RegisterConsultoraPage.tsx'),
+    read('backend/integration/public-registration-http.integration.ts'),
   ]);
   assert.match(env, /SMTP_HOST=/);
   assert.match(env, /EMAIL_VERIFICATION_TTL_MINUTES/);
@@ -45,4 +47,8 @@ test('PR38 documenta SMTP, vencimiento, reenvío y límites públicos', async ()
   assert.match(e2e, /verificar-correo/);
   assert.match(api, /registerConsultora/);
   assert.match(dashboard, /Demo activa/);
+  assert.match(form, /passwordConfirmation: confirmPassword/);
+  assert.match(e2e, /passwordConfirmation: 'Password123!'/);
+  assert.match(httpIntegration, /register-consultora/);
+  assert.match(httpIntegration, /verify-email/);
 });
