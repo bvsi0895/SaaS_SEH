@@ -12,7 +12,7 @@ const ids = {
   legacyOrg: '00000000-0000-4000-8000-000000001406', legacyCompany: '00000000-0000-4000-8000-000000001407',
   legacyRelation: '00000000-0000-4000-8000-000000001408', legacyActor: '00000000-0000-4000-8000-000000001409', legacyMember: '00000000-0000-4000-8000-000000001410',
 };
-const config = { get: (key: string) => ({ SAAS_TRIAL_DAYS: '15', SAAS_EXPIRY_NOTIFICATION_DAYS: '7', SAAS_EXPIRY_NOTIFICATIONS_ENABLED: 'true' } as Record<string, string>)[key] };
+const config = { get: (key: string) => ({ SAAS_TRIAL_DAYS: '15', SAAS_EXPIRY_NOTIFICATION_DAYS: '7,3,1', SAAS_EXPIRY_NOTIFICATIONS_ENABLED: 'true' } as Record<string, string>)[key] };
 const commercial = new SaasCommercialService(prisma as never, config as never);
 const smtp = { send: async () => true };
 const notifications = new SaasExpiryNotificationService(prisma as never, config as never, smtp as never);
@@ -50,7 +50,8 @@ async function main() {
     const active = await commercial.activate(ids.org, ids.actor, undefined, activeEnd, 'Conversión de demo a cliente');
     assert.equal(active.estado, EstadoSuscripcionSaaS.ACTIVA);
     assert.equal(active.diasRestantes, 30);
-    const renewed = await Promise.all([commercial.renew(ids.org, ids.actor, new Date(Date.now() + 60 * 24 * 60 * 60 * 1000), undefined, 'Renovación anual'), commercial.renew(ids.org, ids.actor, new Date(Date.now() + 60 * 24 * 60 * 60 * 1000), undefined, 'Reintento concurrente')]);
+    const renewalEnd = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
+    const renewed = await Promise.all([commercial.renew(ids.org, ids.actor, renewalEnd, undefined, 'Renovación anual'), commercial.renew(ids.org, ids.actor, renewalEnd, undefined, 'Reintento concurrente')]);
     assert.equal(renewed.length, 2);
     assert.equal(await prisma.suscripcionSaaS.findUniqueOrThrow({ where: { organizacionId: ids.org } }).then((value) => value.estado), EstadoSuscripcionSaaS.ACTIVA);
 
@@ -63,6 +64,23 @@ async function main() {
     await notifications.dispatchDueNotifications(new Date(Date.now()));
     assert.equal(await prisma.notificacionSuscripcionSaaS.count({ where: { organizacionId: ids.org } }), 1, 'la notificación debe reservarse una sola vez');
     assert.equal(await prisma.auditoriaSuscripcionSaaS.count({ where: { organizacionId: ids.org, evento: 'NOTIFICACION_VENCIMIENTO_ENVIADA' } }), 1);
+
+    const countBeforeLateWindow = await prisma.notificacionSuscripcionSaaS.count({ where: { organizacionId: ids.org } });
+    await prisma.suscripcionSaaS.update({ where: { organizacionId: ids.org }, data: { finPeriodo: new Date(Date.now() + 12 * 60 * 60 * 1000) } });
+    await notifications.dispatchDueNotifications(new Date(Date.now()));
+    const lateWindowNotification = await prisma.notificacionSuscripcionSaaS.findFirst({ where: { organizacionId: ids.org, diasAnticipacion: 1 } });
+    assert.equal(await prisma.notificacionSuscripcionSaaS.count({ where: { organizacionId: ids.org } }), countBeforeLateWindow + 1, 'la reanudación debe reservar sólo la ventana más reciente');
+    assert.equal(lateWindowNotification?.diasAnticipacion, 1);
+
+    const countBeforeExpired = await prisma.notificacionSuscripcionSaaS.count({ where: { organizacionId: ids.org } });
+    await prisma.suscripcionSaaS.update({ where: { organizacionId: ids.org }, data: { finPeriodo: new Date(Date.now() - 60 * 60 * 1000) } });
+    await notifications.dispatchDueNotifications(new Date(Date.now()));
+    assert.equal(await prisma.notificacionSuscripcionSaaS.count({ where: { organizacionId: ids.org } }), countBeforeExpired, 'una suscripción vencida no debe generar recordatorios atrasados');
+
+    await prisma.suscripcionSaaS.update({ where: { organizacionId: ids.org }, data: { estado: EstadoSuscripcionSaaS.ACTIVA, finPeriodo: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000) } });
+    const countBeforeReplacedPeriod = await prisma.notificacionSuscripcionSaaS.count({ where: { organizacionId: ids.org } });
+    await notifications.dispatchDueNotifications(new Date(Date.now()));
+    assert.equal(await prisma.notificacionSuscripcionSaaS.count({ where: { organizacionId: ids.org } }), countBeforeReplacedPeriod, 'el período reemplazado no debe reservarse');
 
     await createOrganization({ org: ids.legacyOrg, company: ids.legacyCompany, relation: ids.legacyRelation, actor: ids.legacyActor, member: ids.legacyMember, name: 'PR40 Legacy', email: 'legacy@pr40.test' });
     const legacyPlan = await prisma.planSaaS.findUniqueOrThrow({ where: { codigo: 'LEGACY_COMPAT' } });

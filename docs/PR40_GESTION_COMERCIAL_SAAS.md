@@ -10,7 +10,7 @@ PR35 ya aporta el control de suscripciones, planes, autorización `Administrador
 - `POST /api/saas/admin/organizaciones/:id/activar` convierte una demo en activa respetando el plan y la fecha de vencimiento. Las transiciones inválidas devuelven conflicto.
 - `POST /api/saas/admin/organizaciones/:id/renovar` recibe `finPeriodo`, `planId` opcional y `motivo`. No acorta períodos vigentes, conserva `LEGACY_COMPAT` y es idempotente para el mismo plan/fecha.
 - Todas las operaciones comerciales usan la autorización existente `SaasAdminGuard`, bloquean por organización con `pg_advisory_xact_lock` y escriben auditoría en la misma transacción.
-- Un job horario reserva cada aviso mediante la clave única `(suscripcionId, tipo, fechaObjetivo)` antes de enviar SMTP. Los envíos exitosos y errores quedan auditados; un error no se reintenta automáticamente para evitar duplicados.
+- Un job horario reserva cada aviso mediante la clave única `(suscripcionId, tipo, fechaObjetivo)` antes de enviar SMTP. Si el scheduler estuvo interrumpido, sólo se procesa la ventana más reciente que sigue vigente; no se recuperan en bloque los recordatorios atrasados. Las suscripciones vencidas, suspendidas o canceladas quedan fuera. La suscripción se vuelve a leer después del advisory lock para descartar renovaciones o conversiones que hayan reemplazado el período candidato. Los envíos exitosos y errores quedan auditados; un error no se reintenta automáticamente para evitar duplicados.
 
 ## Configuración
 

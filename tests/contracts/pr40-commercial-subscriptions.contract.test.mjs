@@ -39,6 +39,9 @@ test('PR40 reserva avisos SMTP y registra auditoría sin duplicarlos', async () 
   ]);
   assert.match(service, /@Cron\('0 \* \* \* \*'/);
   assert.match(service, /notificacionSuscripcionSaaS/);
+  assert.match(service, /notificationWindow/);
+  assert.match(service, /tx\.suscripcionSaaS\.findUnique/);
+  assert.match(service, /pruebaFinalizaEn: \{ gt: now \}/);
   assert.match(service, /NOTIFICACION_VENCIMIENTO_ENVIADA/);
   assert.match(module, /SaasExpiryNotificationService/);
   assert.match(compose, /SAAS_EXPIRY_NOTIFICATION_DAYS/);
