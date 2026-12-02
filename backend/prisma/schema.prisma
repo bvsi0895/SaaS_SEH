@@ -110,6 +110,14 @@ enum EventoSuscripcionSaaS {
   PLAN_CAMBIADO
 }
 
+enum EventoSeguridad {
+  RECUPERACION_SOLICITADA
+  RECUPERACION_ENVIADA
+  RECUPERACION_ENVIO_FALLIDO
+  RECUPERACION_COMPLETADA
+  RECUPERACION_TOKEN_INVALIDO
+}
+
 enum TipoActividadTecnica {
   INSPECCION
   CAPACITACION
@@ -226,6 +234,8 @@ model Usuario {
   membresiasOrganizacion   OrganizacionMiembro[]
   administradoresSaaS      AdministradorSaaS[]
   verificacionesCorreo     VerificacionCorreo[]
+  recuperacionesContrasena SolicitudRecuperacionContrasena[]
+  auditoriaSeguridad      AuditoriaSeguridad[]
   auditoriaSuscripcionesSaaS AuditoriaSuscripcionSaaS[]
   actividadesTecnicas      ActividadTecnica[]       @relation("ActividadTecnicaTecnico")
   actividadesCreadas        ActividadTecnica[]       @relation("ActividadTecnicaCreador")
@@ -247,6 +257,34 @@ model VerificacionCorreo {
   @@index([usuarioId, expiraEn])
   @@index([usadoEn])
   @@map("verificaciones_correo")
+}
+
+model SolicitudRecuperacionContrasena {
+  id        String    @id @default(uuid())
+  usuarioId String
+  tokenHash String    @unique
+  expiraEn  DateTime
+  usadoEn   DateTime?
+  creadoEn  DateTime  @default(now())
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, creadoEn])
+  @@index([usuarioId, expiraEn])
+  @@index([usadoEn])
+  @@map("solicitudes_recuperacion_contrasena")
+}
+
+model AuditoriaSeguridad {
+  id        String         @id @default(uuid())
+  usuarioId String?
+  evento    EventoSeguridad
+  metadata  Json?
+  creadoEn  DateTime       @default(now())
+  usuario   Usuario?       @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([usuarioId, creadoEn])
+  @@index([evento, creadoEn])
+  @@map("auditoria_seguridad")
 }
 
 model Checklist {

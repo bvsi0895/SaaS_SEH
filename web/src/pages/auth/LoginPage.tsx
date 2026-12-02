@@ -107,6 +107,12 @@ export default function LoginPage() {
         })}
       />
 
+      <Box sx={{ textAlign: 'right', mt: 0.5 }}>
+        <Link component={RouterLink} to="/recuperar-contrasena" underline="hover" variant="body2">
+          ¿Olvidaste tu contraseña?
+        </Link>
+      </Box>
+
       <Button
         type="submit"
         fullWidth

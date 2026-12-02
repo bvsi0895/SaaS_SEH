@@ -17,13 +17,14 @@ import {
 } from '@nestjs/swagger';
 import { Rol } from '@prisma/client';
 import { AuthService } from './auth.service';
-import { LoginDto, RegisterDto, AuthResponseDto, RefreshTokenDto, RegisterConsultoraDto, VerifyEmailDto, ResendVerificationDto, PublicRegistrationResponseDto } from './dto';
+import { LoginDto, RegisterDto, AuthResponseDto, RefreshTokenDto, RegisterConsultoraDto, VerifyEmailDto, ResendVerificationDto, PublicRegistrationResponseDto, RequestPasswordResetDto, ConfirmPasswordResetDto, PasswordResetResponseDto } from './dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import { TenancyService } from '../tenancy/tenancy.service';
 import { Roles } from './decorators/roles.decorator';
 import { RolesGuard } from './guards/roles.guard';
+import { PasswordRecoveryService } from './password-recovery.service';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -31,6 +32,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly tenancy: TenancyService,
+    private readonly passwordRecovery: PasswordRecoveryService,
   ) {}
 
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -80,6 +82,27 @@ export class AuthController {
   @ApiResponse({ status: 202, type: PublicRegistrationResponseDto })
   async resendVerification(@Body() dto: ResendVerificationDto): Promise<PublicRegistrationResponseDto> {
     return this.authService.resendEmailVerification(dto);
+  }
+
+  @Public()
+  @Post('password-reset/request')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Solicitar recuperación de contraseña sin revelar cuentas' })
+  @ApiResponse({ status: 202, type: PasswordResetResponseDto })
+  async requestPasswordReset(@Body() dto: RequestPasswordResetDto): Promise<PasswordResetResponseDto> {
+    return this.passwordRecovery.requestPasswordReset(dto);
+  }
+
+  @Public()
+  @Post('password-reset/confirm')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Establecer una nueva contraseña con un token de un solo uso' })
+  @ApiResponse({ status: 200, description: 'Contraseña actualizada' })
+  @ApiResponse({ status: 400, description: 'Token inválido, vencido o ya utilizado' })
+  async confirmPasswordReset(@Body() dto: ConfirmPasswordResetDto) {
+    return this.passwordRecovery.resetPassword(dto);
   }
 
   @Public()

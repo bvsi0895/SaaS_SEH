@@ -22,6 +22,8 @@ import PerfilPage from './pages/perfil/PerfilPage';
 import LoadingScreen from './components/common/LoadingScreen';
 import AdministracionPage from './pages/administracion/AdministracionPage';
 import SaasAdminPage from './pages/saas-admin/SaasAdminPage';
+import PasswordRecoveryRequestPage from './pages/auth/PasswordRecoveryRequestPage';
+import PasswordRecoveryResetPage from './pages/auth/PasswordRecoveryResetPage';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -57,6 +59,8 @@ export default function App() {
           </PublicRoute>
         }
       />
+      <Route path="/recuperar-contrasena" element={<PublicRoute><AuthLayout><PasswordRecoveryRequestPage /></AuthLayout></PublicRoute>} />
+      <Route path="/restablecer-contrasena" element={<PublicRoute><AuthLayout><PasswordRecoveryResetPage /></AuthLayout></PublicRoute>} />
       <Route path="/register" element={<Navigate to="/registrar-consultora" replace />} />
       <Route path="/registrar-consultora" element={<PublicRoute><RegisterConsultoraPage /></PublicRoute>} />
       <Route path="/registro-consultora/pendiente" element={<PublicRoute><PendingVerificationPage /></PublicRoute>} />

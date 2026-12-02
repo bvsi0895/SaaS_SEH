@@ -3,10 +3,10 @@ function requiredProductionKeys(config: Record<string, unknown>) {
   return required.filter((key) => typeof config[key] !== 'string' || !(config[key] as string).trim());
 }
 
-function positiveInteger(config: Record<string, unknown>, key: string, fallback: number) {
+function positiveInteger(config: Record<string, unknown>, key: string, fallback: number, minimum = 1) {
   const raw = config[key] ?? fallback;
   const value = Number(raw);
-  if (!Number.isInteger(value) || value < 1) throw new Error(`${key} debe ser un entero positivo`);
+  if (!Number.isInteger(value) || value < minimum) throw new Error(`${key} debe ser un entero mayor o igual a ${minimum}`);
   return value;
 }
 
@@ -35,6 +35,8 @@ export function validateEnvironment(config: Record<string, unknown>) {
   if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) throw new Error('SMTP_PORT debe estar entre 1 y 65535');
   positiveInteger(config, 'EMAIL_VERIFICATION_TTL_MINUTES', 60);
   positiveInteger(config, 'EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS', 60);
+  positiveInteger(config, 'PASSWORD_RESET_TTL_MINUTES', 60);
+  positiveInteger(config, 'PASSWORD_RESET_RESEND_COOLDOWN_SECONDS', 60, 10);
   positiveInteger(config, 'SAAS_TRIAL_DAYS', 15);
   positiveInteger(config, 'RATE_LIMIT_TTL', 60);
   positiveInteger(config, 'RATE_LIMIT_MAX', 100);
