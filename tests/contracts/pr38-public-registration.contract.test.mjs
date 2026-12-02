@@ -6,12 +6,13 @@ const root = new URL('../../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
 
 test('PR38 crea el tenant, la demo y la verificación sin reutilizar el registro legacy', async () => {
-  const [schema, migration, auth, controller, email] = await Promise.all([
+  const [schema, migration, auth, controller, email, smtp] = await Promise.all([
     read('backend/prisma/schema.prisma'),
     read('backend/prisma/migrations/20261201150000_add_public_consultora_registration/migration.sql'),
     read('backend/src/auth/auth.service.ts'),
     read('backend/src/auth/auth.controller.ts'),
     read('backend/src/auth/verification-email.service.ts'),
+    read('backend/src/notifications/smtp-email.service.ts'),
   ]);
   assert.match(schema, /requiereVerificacionEmail Boolean/);
   assert.match(schema, /model VerificacionCorreo/);
@@ -25,8 +26,10 @@ test('PR38 crea el tenant, la demo y la verificación sin reutilizar el registro
   assert.match(controller, /register-consultora/);
   assert.match(controller, /verify-email/);
   assert.match(controller, /resend-verification/);
-  assert.match(email, /SMTP_HOST/);
-  assert.match(email, /sendMail/);
+  assert.match(email, /SmtpEmailService/);
+  assert.match(email, /this\.smtp\.send/);
+  assert.match(smtp, /SMTP_HOST/);
+  assert.match(smtp, /sendMail/);
 });
 
 test('PR38 documenta SMTP, vencimiento, reenvío y límites públicos', async () => {

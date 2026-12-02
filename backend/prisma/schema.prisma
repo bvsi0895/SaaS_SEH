@@ -108,6 +108,16 @@ enum EventoSuscripcionSaaS {
   CANCELADA
   REACTIVADA
   PLAN_CAMBIADO
+  RENOVADA
+  OPERACION_IDEMPOTENTE
+  NOTIFICACION_VENCIMIENTO_ENVIADA
+  NOTIFICACION_VENCIMIENTO_ERROR
+}
+
+enum EstadoNotificacionSuscripcionSaaS {
+  PENDIENTE
+  ENVIADA
+  ERROR
 }
 
 enum TipoActividadTecnica {
@@ -513,6 +523,7 @@ model Organizacion {
   checklists    Checklist[]
   suscripcionSaaS SuscripcionSaaS?
   auditoriaSuscripciones AuditoriaSuscripcionSaaS[]
+  notificacionesVencimiento NotificacionSuscripcionSaaS[]
   actividadesTecnicas ActividadTecnica[]
   creadaEn      DateTime              @default(now())
   actualizadaEn DateTime              @updatedAt
@@ -552,10 +563,33 @@ model SuscripcionSaaS {
   organizacion    Organizacion        @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
   plan            PlanSaaS            @relation(fields: [planId], references: [id], onDelete: Restrict)
   auditoria       AuditoriaSuscripcionSaaS[]
+  notificacionesVencimiento NotificacionSuscripcionSaaS[]
 
   @@index([estado, finPeriodo])
   @@index([planId])
   @@map("suscripciones_saas")
+}
+
+model NotificacionSuscripcionSaaS {
+  id               String                           @id @default(uuid())
+  suscripcionId    String
+  organizacionId   String
+  tipo             String
+  fechaObjetivo    DateTime
+  diasAnticipacion Int
+  estado           EstadoNotificacionSuscripcionSaaS @default(PENDIENTE)
+  destinatarios    String
+  enviadoEn       DateTime?
+  ultimoError      String?
+  creadoEn         DateTime                         @default(now())
+  actualizadoEn    DateTime                         @updatedAt
+  suscripcion      SuscripcionSaaS                  @relation(fields: [suscripcionId], references: [id], onDelete: Cascade)
+  organizacion     Organizacion                      @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+
+  @@unique([suscripcionId, tipo, fechaObjetivo])
+  @@index([estado, fechaObjetivo])
+  @@index([organizacionId, creadoEn])
+  @@map("notificaciones_vencimiento_saas")
 }
 
 model AuditoriaSuscripcionSaaS {

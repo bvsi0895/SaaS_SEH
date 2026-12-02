@@ -20,6 +20,7 @@ export interface SaasSubscriptionStatus {
   inicio: string;
   finPeriodo: string | null;
   pruebaFinalizaEn: string | null;
+  diasRestantes: number | null;
   motivo: string | null;
   plan: SaasPlan;
 }
@@ -60,6 +61,12 @@ export interface ActivateSubscriptionInput {
   motivo: string;
 }
 
+export interface RenewSubscriptionInput {
+  planId?: string;
+  finPeriodo: string;
+  motivo: string;
+}
+
 export const saasApi = {
   getOwnStatus: async () => (await apiClient.get<SaasSubscriptionStatus>('/saas/cuenta/estado')).data,
   listPlans: async () => (await apiClient.get<SaasPlan[]>('/saas/admin/planes')).data,
@@ -68,6 +75,7 @@ export const saasApi = {
   listAudit: async (id: string) => (await apiClient.get<SaasAuditEntry[]>(`/saas/admin/organizaciones/${id}/auditoria`)).data,
   startTrial: async (id: string, input: StartTrialInput) => (await apiClient.post<SaasSubscriptionStatus>(`/saas/admin/organizaciones/${id}/prueba`, input)).data,
   activate: async (id: string, input: ActivateSubscriptionInput) => (await apiClient.post<SaasSubscriptionStatus>(`/saas/admin/organizaciones/${id}/activar`, input)).data,
+  renew: async (id: string, input: RenewSubscriptionInput) => (await apiClient.post<SaasSubscriptionStatus>(`/saas/admin/organizaciones/${id}/renovar`, input)).data,
   suspend: async (id: string, motivo: string) => (await apiClient.post<SaasSubscriptionStatus>(`/saas/admin/organizaciones/${id}/suspender`, { motivo })).data,
   cancel: async (id: string, motivo: string) => (await apiClient.post<SaasSubscriptionStatus>(`/saas/admin/organizaciones/${id}/cancelar`, { motivo })).data,
 };
