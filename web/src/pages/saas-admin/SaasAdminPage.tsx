@@ -8,7 +8,7 @@ import {
 import {
   Business as BusinessIcon, CheckCircle as CheckCircleIcon, Event as EventIcon,
   History as HistoryIcon, PauseCircle as PauseCircleIcon, PlayCircle as PlayCircleIcon,
-  Search as SearchIcon, Warning as WarningIcon,
+  Search as SearchIcon, Warning as WarningIcon, Autorenew as AutorenewIcon,
 } from '@mui/icons-material';
 import PageHeader from '../../components/common/PageHeader';
 import EmptyState from '../../components/common/EmptyState';
@@ -32,7 +32,7 @@ const expiry = (organization: SaasOrganization) => {
   return subscription.estadoEfectivo === 'TRIAL' ? subscription.pruebaFinalizaEn : subscription.finPeriodo;
 };
 
-type Operation = 'trial' | 'activate' | 'suspend' | 'cancel';
+type Operation = 'trial' | 'activate' | 'renew' | 'suspend' | 'cancel';
 
 function MetricCard({ label, value, color, icon }: { label: string; value: number; color: string; icon: React.ReactNode }) {
   return <Card sx={{ height: '100%', borderTop: `4px solid ${color}` }}><CardContent><Stack direction="row" justifyContent="space-between" alignItems="center"><Box><Typography variant="body2" color="text.secondary">{label}</Typography><Typography variant="h4" sx={{ mt: 0.5, fontWeight: 700 }}>{value}</Typography></Box><Box sx={{ color, display: 'flex' }}>{icon}</Box></Stack></CardContent></Card>;
@@ -79,6 +79,7 @@ function OrganizationDetailDialog({
               ['Plan', subscription.plan.nombre],
               ['Inicio', formatDate(subscription.inicio)],
               ['Vencimiento', formatDate(subscription.estadoEfectivo === 'TRIAL' ? subscription.pruebaFinalizaEn : subscription.finPeriodo)],
+              ['Días restantes', subscription.diasRestantes === null ? 'Sin fecha' : String(subscription.diasRestantes)],
             ].map(([label, value]) => <Grid item xs={6} md={3} key={label}>
               <Typography variant="caption" color="text.secondary">{label}</Typography>
               <Typography fontWeight={600}>{value}</Typography>
@@ -102,6 +103,7 @@ function OrganizationDetailDialog({
           <Button startIcon={<PlayCircleIcon />} variant="contained" onClick={() => onOperation('trial')}>Iniciar demo</Button>
           {subscription && <>
             <Button startIcon={<CheckCircleIcon />} variant="outlined" onClick={() => onOperation('activate')}>Activar / cambiar plan</Button>
+            {subscription.estadoEfectivo !== 'TRIAL' && <Button startIcon={<AutorenewIcon />} variant="outlined" onClick={() => onOperation('renew')}>Renovar</Button>}
             <Button startIcon={<PauseCircleIcon />} color="warning" variant="outlined" onClick={() => onOperation('suspend')}>Suspender</Button>
             <Button startIcon={<WarningIcon />} color="error" variant="outlined" onClick={() => onOperation('cancel')}>Cancelar</Button>
           </>}
@@ -178,6 +180,7 @@ export default function SaasAdminPage() {
       if (!selectedId || !reason.trim()) throw new Error('Ingresá el motivo de la operación.');
       if (operation === 'trial') return saasApi.startTrial(selectedId, { planId: planId || undefined, dias: Number(trialDays), motivo: reason.trim() });
       if (operation === 'activate') return saasApi.activate(selectedId, { planId: planId || undefined, finPeriodo: finPeriodo || undefined, motivo: reason.trim() });
+      if (operation === 'renew') return saasApi.renew(selectedId, { planId: planId || undefined, finPeriodo, motivo: reason.trim() });
       if (operation === 'suspend') return saasApi.suspend(selectedId, reason.trim());
       return saasApi.cancel(selectedId, reason.trim());
     },
@@ -222,6 +225,6 @@ export default function SaasAdminPage() {
 
     {selected && <OrganizationDetailDialog selected={selected} tab={tab} onTabChange={setTab} detail={detail} audit={audit} onOperation={openOperation} onClose={() => setSelectedId(null)} />}
 
-    <Dialog open={!!operation} onClose={() => !mutation.isPending && setOperation(null)} fullWidth maxWidth="sm"><DialogTitle>Confirmar operación comercial</DialogTitle><DialogContent><Typography sx={{ mb: 2 }}>La operación se registrará en la auditoría de {selected?.nombre}. Confirmá el motivo antes de continuar.</Typography>{(operation === 'trial' || operation === 'activate') && <><FormControl fullWidth sx={{ mb: 2 }}><InputLabel>Plan</InputLabel><Select value={planId} label="Plan" onChange={(event) => setPlanId(event.target.value)}>{plans.data.map((plan: SaasPlan) => <MenuItem key={plan.id} value={plan.id}>{plan.nombre} · {plan.maxUsuarios} usuarios · {plan.maxEmpresas} empresas</MenuItem>)}</Select></FormControl>{operation === 'trial' && <TextField fullWidth type="number" label="Días de demo" value={trialDays} onChange={(event) => setTrialDays(event.target.value)} inputProps={{ min: 1, max: 365 }} sx={{ mb: 2 }} />}{operation === 'activate' && <TextField fullWidth type="date" label="Fin del período (opcional)" value={finPeriodo} onChange={(event) => setFinPeriodo(event.target.value)} InputLabelProps={{ shrink: true }} sx={{ mb: 2 }} />}</>}<TextField fullWidth required multiline minRows={3} label="Motivo" value={reason} onChange={(event) => setReason(event.target.value)} helperText="Obligatorio para registrar la operación." /></DialogContent><DialogActions><Button onClick={() => setOperation(null)} disabled={mutation.isPending}>Volver</Button><Button variant="contained" color={operation === 'cancel' ? 'error' : 'primary'} onClick={() => mutation.mutate()} disabled={mutation.isPending || !reason.trim()}>{mutation.isPending ? 'Procesando...' : 'Confirmar'}</Button></DialogActions></Dialog>
+    <Dialog open={!!operation} onClose={() => !mutation.isPending && setOperation(null)} fullWidth maxWidth="sm"><DialogTitle>Confirmar operación comercial</DialogTitle><DialogContent><Typography sx={{ mb: 2 }}>La operación se registrará en la auditoría de {selected?.nombre}. Confirmá el motivo antes de continuar.</Typography>{(operation === 'trial' || operation === 'activate' || operation === 'renew') && <><FormControl fullWidth sx={{ mb: 2 }}><InputLabel>Plan</InputLabel><Select value={planId} label="Plan" onChange={(event) => setPlanId(event.target.value)}>{plans.data.map((plan: SaasPlan) => <MenuItem key={plan.id} value={plan.id}>{plan.nombre} · {plan.maxUsuarios} usuarios · {plan.maxEmpresas} empresas</MenuItem>)}</Select></FormControl>{operation === 'trial' && <TextField fullWidth type="number" label="Días de demo" value={trialDays} onChange={(event) => setTrialDays(event.target.value)} inputProps={{ min: 1, max: 365 }} sx={{ mb: 2 }} />}{operation === 'activate' && <TextField fullWidth type="date" label="Fin del período (opcional)" value={finPeriodo} onChange={(event) => setFinPeriodo(event.target.value)} InputLabelProps={{ shrink: true }} sx={{ mb: 2 }} />}{operation === 'renew' && <TextField fullWidth required type="date" label="Nuevo vencimiento" value={finPeriodo} onChange={(event) => setFinPeriodo(event.target.value)} InputLabelProps={{ shrink: true }} sx={{ mb: 2 }} />}</>}<TextField fullWidth required multiline minRows={3} label="Motivo" value={reason} onChange={(event) => setReason(event.target.value)} helperText="Obligatorio para registrar la operación." /></DialogContent><DialogActions><Button onClick={() => setOperation(null)} disabled={mutation.isPending}>Volver</Button><Button variant="contained" color={operation === 'cancel' ? 'error' : 'primary'} onClick={() => mutation.mutate()} disabled={mutation.isPending || !reason.trim() || (operation === 'renew' && !finPeriodo)}>{mutation.isPending ? 'Procesando...' : 'Confirmar'}</Button></DialogActions></Dialog>
   </Box>;
 }

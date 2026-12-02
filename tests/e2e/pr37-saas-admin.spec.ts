@@ -106,3 +106,26 @@ test('limpia el caché al cambiar de superadministrador a usuario operativo en l
   await expect(page.getByText('Acceso denegado. Se requiere una autorización activa de Administrador SaaS.')).toBeVisible();
   await expect(page.getByText('Consultora Centro')).not.toBeVisible();
 });
+
+test('muestra días restantes y envía una renovación con motivo', async ({ page }) => {
+  await prepareSession(page);
+  let renewalBody: Record<string, unknown> | undefined;
+  const renewable = { ...organization.suscripcion, diasRestantes: 30 };
+  await page.route('**/api/saas/admin/planes', (route) => route.fulfill({ json: [plan] }));
+  await page.route('**/api/saas/admin/organizaciones', (route) => route.fulfill({ json: [{ ...organization, suscripcion: renewable }] }));
+  await page.route('**/api/saas/admin/organizaciones/org-37', (route) => route.fulfill({ json: renewable }));
+  await page.route('**/api/saas/admin/organizaciones/org-37/renovar', async (route) => {
+    renewalBody = route.request().postDataJSON();
+    await route.fulfill({ json: { ...renewable, finPeriodo: '2027-02-01T00:00:00.000Z', diasRestantes: 60 } });
+  });
+
+  await page.goto('/saas-admin');
+  await page.getByRole('button', { name: 'Ver detalle' }).click();
+  await expect(page.getByText('Días restantes')).toBeVisible();
+  await expect(page.getByText('30')).toBeVisible();
+  await page.getByRole('button', { name: 'Renovar' }).click();
+  await page.getByLabel('Nuevo vencimiento').fill('2027-02-01');
+  await page.getByLabel('Motivo').fill('Renovación anual aprobada');
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  await expect.poll(() => renewalBody).toMatchObject({ finPeriodo: '2027-02-01', motivo: 'Renovación anual aprobada' });
+});

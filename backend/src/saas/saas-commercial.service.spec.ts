@@ -60,7 +60,7 @@ describe('SaasCommercialService', () => {
 
     await service.activate('org-a', 'admin-1', undefined, undefined, 'Regularización comercial');
     expect(tx.auditoriaSuscripcionSaaS.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ evento: EventoSuscripcionSaaS.ACTIVADA, estadoNuevo: EstadoSuscripcionSaaS.ACTIVA, actorUsuarioId: 'admin-1', motivo: 'Regularización comercial' }),
+        data: expect.objectContaining({ evento: EventoSuscripcionSaaS.REACTIVADA, estadoNuevo: EstadoSuscripcionSaaS.ACTIVA, actorUsuarioId: 'admin-1', motivo: 'Regularización comercial' }),
     }));
   });
 
@@ -77,6 +77,33 @@ describe('SaasCommercialService', () => {
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(tx.suscripcionSaaS.create).toHaveBeenCalledTimes(1);
     expect(tx.auditoriaSuscripcionSaaS.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports remaining days from the authoritative subscription expiry', async () => {
+    const expiry = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    const prisma = { suscripcionSaaS: { findUnique: jest.fn().mockResolvedValue({
+      id: 'sub-1', organizacionId: 'org-a', estado: EstadoSuscripcionSaaS.TRIAL,
+      inicio: new Date(), finPeriodo: null, pruebaFinalizaEn: expiry, motivo: null, plan: activePlan,
+    }) } };
+    const service = new SaasCommercialService(prisma as never, config as never);
+
+    await expect(service.getOrganizationStatus('org-a')).resolves.toEqual(expect.objectContaining({ diasRestantes: 2 }));
+  });
+
+  it('rejects invalid commercial transitions and makes renewal idempotent', async () => {
+    const current = { id: 'sub-1', organizacionId: 'org-a', estado: EstadoSuscripcionSaaS.CANCELADA, planId: activePlan.id, inicio: new Date(), finPeriodo: null, pruebaFinalizaEn: null, motivo: null, plan: activePlan };
+    const invalidTx = { $executeRaw: jest.fn(), suscripcionSaaS: { findUnique: jest.fn().mockResolvedValue(current) }, planSaaS: { findFirst: jest.fn().mockResolvedValue(activePlan) }, auditoriaSuscripcionSaaS: { create: jest.fn() } };
+    const invalidPrisma = { $transaction: jest.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(invalidTx)) };
+    const invalidService = new SaasCommercialService(invalidPrisma as never, config as never);
+    await expect(invalidService.suspend('org-a', 'admin-1', 'No corresponde')).rejects.toBeInstanceOf(ConflictException);
+
+    const active = { ...current, estado: EstadoSuscripcionSaaS.ACTIVA, finPeriodo: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) };
+    const tx = { $executeRaw: jest.fn(), suscripcionSaaS: { findUnique: jest.fn().mockResolvedValue(active) }, planSaaS: { findFirst: jest.fn().mockResolvedValue(activePlan) }, auditoriaSuscripcionSaaS: { create: jest.fn() } };
+    const prisma = { $transaction: jest.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(tx)) };
+    const service = new SaasCommercialService(prisma as never, config as never);
+    await service.renew('org-a', 'admin-1', active.finPeriodo, undefined, 'Reintento de renovación');
+    expect(tx.suscripcionSaaS.findUnique).toHaveBeenCalledWith({ where: { organizacionId: 'org-a' }, include: { plan: true } });
+    expect(tx.auditoriaSuscripcionSaaS.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ evento: EventoSuscripcionSaaS.OPERACION_IDEMPOTENTE }) }));
   });
 });
 
