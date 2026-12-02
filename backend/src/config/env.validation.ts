@@ -1,0 +1,46 @@
+function requiredProductionKeys(config: Record<string, unknown>) {
+  const required = ['JWT_SECRET', 'JWT_REFRESH_SECRET', 'CORS_ORIGIN', 'PUBLIC_WEB_URL', 'SMTP_HOST', 'SMTP_FROM'];
+  return required.filter((key) => typeof config[key] !== 'string' || !(config[key] as string).trim());
+}
+
+function positiveInteger(config: Record<string, unknown>, key: string, fallback: number) {
+  const raw = config[key] ?? fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1) throw new Error(`${key} debe ser un entero positivo`);
+  return value;
+}
+
+/** Valida nombres y formas, nunca imprime valores de secretos. */
+export function validateEnvironment(config: Record<string, unknown>) {
+  const nodeEnv = String(config.NODE_ENV || 'development');
+  if (nodeEnv === 'production') {
+    const missing = requiredProductionKeys(config);
+    if (missing.length) throw new Error(`Configuración de producción incompleta: ${missing.join(', ')}`);
+    let publicUrl: URL;
+    try {
+      publicUrl = new URL(String(config.PUBLIC_WEB_URL));
+    } catch {
+      throw new Error('PUBLIC_WEB_URL debe ser una URL absoluta válida');
+    }
+    if (publicUrl.protocol !== 'https:') throw new Error('PUBLIC_WEB_URL debe usar HTTPS en producción');
+  }
+
+  const smtpUser = String(config.SMTP_USER || '').trim();
+  const smtpPassword = String(config.SMTP_PASSWORD || '').trim();
+  if ((smtpUser && !smtpPassword) || (!smtpUser && smtpPassword)) {
+    throw new Error('SMTP_USER y SMTP_PASSWORD deben configurarse juntos');
+  }
+
+  const smtpPort = Number(config.SMTP_PORT || 587);
+  if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) throw new Error('SMTP_PORT debe estar entre 1 y 65535');
+  positiveInteger(config, 'EMAIL_VERIFICATION_TTL_MINUTES', 60);
+  positiveInteger(config, 'EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS', 60);
+  positiveInteger(config, 'SAAS_TRIAL_DAYS', 15);
+  positiveInteger(config, 'RATE_LIMIT_TTL', 60);
+  positiveInteger(config, 'RATE_LIMIT_MAX', 100);
+  const trustProxyHops = Number(config.TRUST_PROXY_HOPS ?? (nodeEnv === 'production' ? 2 : 0));
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5) {
+    throw new Error('TRUST_PROXY_HOPS debe ser un entero entre 0 y 5');
+  }
+  return config;
+}

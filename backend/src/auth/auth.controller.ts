@@ -15,12 +15,15 @@ import {
   ApiBearerAuth,
   ApiBody,
 } from '@nestjs/swagger';
+import { Rol } from '@prisma/client';
 import { AuthService } from './auth.service';
 import { LoginDto, RegisterDto, AuthResponseDto, RefreshTokenDto, RegisterConsultoraDto, VerifyEmailDto, ResendVerificationDto, PublicRegistrationResponseDto } from './dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import { TenancyService } from '../tenancy/tenancy.service';
+import { Roles } from './decorators/roles.decorator';
+import { RolesGuard } from './guards/roles.guard';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -30,8 +33,9 @@ export class AuthController {
     private readonly tenancy: TenancyService,
   ) {}
 
-  @Public()
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Post('register')
+  @Roles(Rol.ADMIN_EMPRESA)
   @ApiOperation({ summary: 'Registrar nuevo usuario' })
   @ApiResponse({
     status: 201,
@@ -40,8 +44,13 @@ export class AuthController {
   })
   @ApiResponse({ status: 400, description: 'Datos inválidos' })
   @ApiResponse({ status: 409, description: 'Email ya registrado' })
-  async register(@Body() registerDto: RegisterDto): Promise<AuthResponseDto> {
-    return this.authService.register(registerDto);
+  async register(
+    @Body() registerDto: RegisterDto,
+    @CurrentUser('empresaId') empresaId: string,
+    @CurrentUser('organizacionId') organizacionId: string,
+    @CurrentUser('organizacionEmpresaId') organizacionEmpresaId: string,
+  ): Promise<AuthResponseDto> {
+    return this.authService.register(registerDto, { empresaId, organizacionId, organizacionEmpresaId });
   }
 
   @Public()

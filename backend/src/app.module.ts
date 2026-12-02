@@ -17,6 +17,7 @@ import { AdministracionModule } from './administracion/administracion.module';
 import { SaasModule } from './saas/saas.module';
 import { ActividadesTecnicasModule } from './actividades-tecnicas/actividades-tecnicas.module';
 import { HealthController } from './health.controller';
+import { validateEnvironment } from './config/env.validation';
 
 @Module({
   imports: [
@@ -24,11 +25,12 @@ import { HealthController } from './health.controller';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
+      validate: validateEnvironment,
     }),
 
     // Rate limiting (protección contra ataques de fuerza bruta)
     ThrottlerModule.forRoot([{
-      ttl: parseInt(process.env.RATE_LIMIT_TTL || '60', 10),
+      ttl: parseInt(process.env.RATE_LIMIT_TTL || '60', 10) * 1000,
       limit: parseInt(process.env.RATE_LIMIT_MAX || '100', 10),
     }]),
 

@@ -65,4 +65,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://seh_saas:seh_saas_password@localhost:5435/seh_saas_test?schema=public
           NODE_ENV: test
+          RATE_LIMIT_TTL: 60
+          RATE_LIMIT_MAX: 2
+          TRUST_PROXY_HOPS: 2
 

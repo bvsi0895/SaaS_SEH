@@ -4,7 +4,7 @@ import {
   ConflictException,
   BadRequestException,
   InternalServerErrorException,
-  ServiceUnavailableException,
+  Logger,
   Optional,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -19,8 +19,20 @@ import { TenancyService } from '../tenancy/tenancy.service';
 import { SaasCommercialService } from '../saas/saas-commercial.service';
 import { VerificationEmailService } from './verification-email.service';
 
+type LegacyRegistrationContext = {
+  empresaId: string;
+  organizacionId: string;
+  organizacionEmpresaId: string;
+};
+
+export const CURRENT_TERMS_VERSION = 'v1-preliminar-2026-12-01';
+export const CURRENT_PRIVACY_VERSION = 'v1-preliminar-2026-12-01';
+const PUBLIC_TRIAL_DAYS = 15;
+
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
@@ -121,9 +133,9 @@ export class AuthService {
   /**
    * Registrar nuevo usuario
    */
-  async register(registerDto: RegisterDto): Promise<AuthResponseDto> {
-    const empresaId = this.configService.get<string>('PUBLIC_REGISTRATION_EMPRESA_ID');
-    const organizacionEmpresaId = this.configService.get<string>('PUBLIC_REGISTRATION_ORGANIZACION_EMPRESA_ID');
+  async register(registerDto: RegisterDto, legacyContext?: LegacyRegistrationContext): Promise<AuthResponseDto> {
+    const empresaId = legacyContext?.empresaId || this.configService.get<string>('PUBLIC_REGISTRATION_EMPRESA_ID');
+    const organizacionEmpresaId = legacyContext?.organizacionEmpresaId || this.configService.get<string>('PUBLIC_REGISTRATION_ORGANIZACION_EMPRESA_ID');
     if (!empresaId || !organizacionEmpresaId) {
       throw new BadRequestException('El registro público no está habilitado');
     }
@@ -143,7 +155,7 @@ export class AuthService {
       include: { empresa: true },
     });
 
-    if (!defaultContext || defaultContext.empresaId !== empresaId) {
+    if (!defaultContext || defaultContext.empresaId !== empresaId || (legacyContext && defaultContext.organizacionId !== legacyContext.organizacionId)) {
       throw new BadRequestException('Empresa no encontrada');
     }
 
@@ -290,6 +302,7 @@ export class AuthService {
             id: randomUUID(), email, password: hashedPassword, nombre: dto.nombre, apellido: dto.apellido,
             rol: Rol.ADMIN_EMPRESA, activo: false, empresaId: company.id,
             requiereVerificacionEmail: true, terminosAceptadosEn: now, privacidadAceptadaEn: now,
+            terminosVersion: CURRENT_TERMS_VERSION, privacidadVersion: CURRENT_PRIVACY_VERSION,
           },
         });
         const member = await tx.organizacionMiembro.create({
@@ -301,12 +314,11 @@ export class AuthService {
             organizacionId: organization.id, empresaId: company.id, rol: Rol.ADMIN_EMPRESA, activo: true,
           },
         });
-        const trialEnds = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000);
         const subscription = await tx.suscripcionSaaS.create({
           data: {
             id: randomUUID(), organizacionId: organization.id, planId: plan.id,
-            estado: EstadoSuscripcionSaaS.TRIAL, inicio: now, pruebaFinalizaEn: trialEnds,
-            motivo: 'Prueba autogestionada de 15 días',
+            estado: EstadoSuscripcionSaaS.TRIAL, inicio: now, pruebaFinalizaEn: null,
+            motivo: 'Prueba autogestionada pendiente de verificación',
           },
         });
         await tx.auditoriaSuscripcionSaaS.create({
@@ -314,7 +326,7 @@ export class AuthService {
             id: randomUUID(), suscripcionId: subscription.id, organizacionId: organization.id,
             actorUsuarioId: user.id, evento: EventoSuscripcionSaaS.CREADA,
             estadoNuevo: EstadoSuscripcionSaaS.TRIAL, planNuevoId: plan.id,
-            motivo: 'Prueba autogestionada de 15 días',
+            motivo: 'Prueba autogestionada pendiente de verificación',
           },
         });
         const token = await this.createVerificationToken(tx, user.id);
@@ -332,9 +344,34 @@ export class AuthService {
     try {
       await this.verificationEmail.sendVerification(registration.email, registration.nombre, registration.token);
     } catch {
-      throw new ServiceUnavailableException('No se pudo enviar el correo de verificación. Intentá nuevamente en unos minutos.');
+      await this.prisma.verificacionCorreo.updateMany({
+        where: { tokenHash: this.hashVerificationToken(registration.token), usadoEn: null },
+        data: { usadoEn: new Date() },
+      });
+      this.logger.warn('No se pudo enviar el correo de verificación; el reenvío quedó habilitado');
     }
     return this.publicRegistrationMessage();
+  }
+
+  private async startTrialAfterVerification(tx: Prisma.TransactionClient, usuarioId: string, verifiedAt: Date) {
+    const membership = await tx.organizacionMiembro.findFirst({ where: { usuarioId, activa: true }, select: { organizacionId: true } });
+    if (!membership) return;
+    const subscription = await tx.suscripcionSaaS.findUnique({ where: { organizacionId: membership.organizacionId }, include: { plan: true } });
+    if (!subscription || subscription.estado !== EstadoSuscripcionSaaS.TRIAL || subscription.pruebaFinalizaEn || subscription.plan.codigo !== 'DEMO_15_DIAS') return;
+    const trialDays = Number(this.configService.get<string>('SAAS_TRIAL_DAYS') || PUBLIC_TRIAL_DAYS);
+    const trialEnds = new Date(verifiedAt.getTime() + trialDays * 24 * 60 * 60 * 1000);
+    await tx.suscripcionSaaS.update({
+      where: { organizacionId: membership.organizacionId },
+      data: { inicio: verifiedAt, pruebaFinalizaEn: trialEnds, motivo: 'Prueba autogestionada de 15 días' },
+    });
+    await tx.auditoriaSuscripcionSaaS.create({
+      data: {
+        id: randomUUID(), suscripcionId: subscription.id, organizacionId: membership.organizacionId,
+        actorUsuarioId: usuarioId, evento: EventoSuscripcionSaaS.TRIAL_INICIADA,
+        estadoNuevo: EstadoSuscripcionSaaS.TRIAL, planNuevoId: subscription.planId,
+        motivo: 'Correo verificado; comienza la prueba autogestionada de 15 días',
+      },
+    });
   }
 
   async verifyEmail(rawToken: string) {
@@ -355,6 +392,7 @@ export class AuthService {
         where: { id: candidate.usuarioId },
         data: { activo: true, emailVerificadoEn: now },
       });
+      await this.startTrialAfterVerification(tx, candidate.usuarioId, now);
     });
     return { message: 'Correo verificado. Ya podés iniciar sesión.' };
   }
@@ -372,7 +410,11 @@ export class AuthService {
       try {
         await this.verificationEmail.sendVerification(user.email, user.nombre, token);
       } catch {
-        throw new ServiceUnavailableException('No se pudo enviar el correo de verificación. Intentá nuevamente en unos minutos.');
+        await this.prisma.verificacionCorreo.updateMany({
+          where: { tokenHash: this.hashVerificationToken(token), usadoEn: null },
+          data: { usadoEn: new Date() },
+        });
+        this.logger.warn('No se pudo reenviar el correo de verificación; el token fue invalidado');
       }
     }
     return this.publicRegistrationMessage();

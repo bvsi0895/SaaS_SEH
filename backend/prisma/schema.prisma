@@ -101,6 +101,7 @@ enum EstadoSuscripcionSaaS {
 
 enum EventoSuscripcionSaaS {
   CREADA
+  TRIAL_INICIADA
   ACTIVADA
   SUSPENDIDA
   VENCIDA
@@ -198,6 +199,8 @@ model Usuario {
   emailVerificadoEn DateTime?
   terminosAceptadosEn DateTime?
   privacidadAceptadaEn DateTime?
+  terminosVersion String?
+  privacidadVersion String?
   tokenVersion Int       @default(0)
   ultimoAcceso DateTime?
   refreshToken String? // Para JWT refresh

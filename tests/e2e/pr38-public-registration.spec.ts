@@ -36,3 +36,42 @@ test('confirma una cuenta mediante el enlace de verificación', async ({ page })
   await expect(page.getByText('Correo confirmado')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ir a iniciar sesión' })).toBeVisible();
 });
+
+test('abre los documentos legales en una pestaña nueva sin perder el formulario', async ({ page }) => {
+  await page.goto('/registrar-consultora');
+  await page.getByLabel('Nombre de la consultora').fill('Consultora Parcial');
+  await page.getByLabel('Correo electrónico').fill('parcial@seh.test');
+  await page.getByLabel('Contraseña', { exact: true }).fill('Password123!');
+
+  const termsPopupPromise = page.waitForEvent('popup');
+  await page.getByRole('link', { name: /términos y condiciones/i }).click();
+  const termsPopup = await termsPopupPromise;
+  await termsPopup.waitForLoadState('domcontentloaded');
+  await expect(termsPopup).toHaveURL(/\/terminos$/);
+  await expect(termsPopup.getByRole('heading', { name: 'Términos y Condiciones' })).toBeVisible();
+  await termsPopup.close();
+
+  await expect(page.getByLabel('Nombre de la consultora')).toHaveValue('Consultora Parcial');
+  await expect(page.getByLabel('Correo electrónico')).toHaveValue('parcial@seh.test');
+  await expect(page.getByLabel('Contraseña', { exact: true })).toHaveValue('Password123!');
+
+  const privacyPopupPromise = page.waitForEvent('popup');
+  await page.getByRole('link', { name: /política de privacidad/i }).click();
+  const privacyPopup = await privacyPopupPromise;
+  await privacyPopup.waitForLoadState('domcontentloaded');
+  await expect(privacyPopup).toHaveURL(/\/privacidad$/);
+  await expect(privacyPopup.getByRole('heading', { name: 'Política de Privacidad' })).toBeVisible();
+  await privacyPopup.close();
+
+  const storage = await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }));
+  assertNoPasswordInStorage(storage);
+});
+
+function assertNoPasswordInStorage(storage: { local: Record<string, string>; session: Record<string, string> }) {
+  const serialized = JSON.stringify(storage).toLowerCase();
+  expect(serialized).not.toContain('password123!');
+  expect(serialized).not.toContain('confirmpassword');
+  for (const bucket of Object.values(storage)) {
+    expect(Object.keys(bucket).some((key) => /password/i.test(key))).toBe(false);
+  }
+}
