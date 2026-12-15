@@ -121,7 +121,7 @@ export default function LoginPage() {
       <Box textAlign="center">
         <Typography variant="body2" color="text.secondary">
           No tienes cuenta?{' '}
-          <Link component={RouterLink} to="/register">
+          <Link component={RouterLink} to="/registrar-consultora">
             Registrate
           </Link>
         </Typography>
