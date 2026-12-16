@@ -7,6 +7,10 @@ import { ALLOW_COMMERCIAL_RECOVERY } from '../../saas/commercial-access.decorato
 import { SaasCommercialService } from '../../saas/saas-commercial.service';
 import { ALLOW_GLOBAL_SAAS } from '../decorators/global-saas.decorator';
 
+export function isGlobalSaasIdentity(user?: { rol?: string; empresaId?: string | null }) {
+  return user?.rol === 'ADMIN_SAAS' && user.empresaId === null;
+}
+
 /**
  * Guard de autenticación JWT
  * Verifica que el usuario tenga un token válido
@@ -54,7 +58,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (request.user?.esAdministradorSaaS && !request.user?.empresaId) {
+    if (isGlobalSaasIdentity(request.user)) {
       if (!allowGlobalSaas) {
         throw new UnauthorizedException('El Administrador SaaS no tiene acceso operativo multi-tenant');
       }

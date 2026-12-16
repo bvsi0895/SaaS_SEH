@@ -14,8 +14,8 @@ test('web and mobile restore and apply the role from the authorized context', as
 
   for (const source of [webAuth, mobileAuth]) {
     assert.match(source, /syncUserWithContext/);
-    assert.match(source, /loadContexts\(userData\)/);
-    assert.match(source, /setUser\(\(currentUser\) => syncUserWithContext\(currentUser, selectedContext\)\)/);
+    assert.match(source, /(?:loadContexts|resolveSession)\(userData\)/);
+    assert.match(source, /(?:setUser\(\(currentUser\) => syncUserWithContext\(currentUser, selectedContext\)\)|user: syncUserWithContext\(userToSync, selectedContext\))/);
     assert.match(source, /await loadContexts\(user\)/);
   }
 

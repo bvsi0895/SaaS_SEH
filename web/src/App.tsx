@@ -31,7 +31,9 @@ function PrivateRoute({ children, allowGlobalSaas = false }: { children: React.R
   }
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  if (!allowGlobalSaas && user?.rol === 'ADMIN_SAAS') return <Navigate to="/saas-admin" replace />;
+  const isGlobalSaas = user?.rol === 'ADMIN_SAAS';
+  if (isGlobalSaas && !allowGlobalSaas) return <Navigate to="/saas-admin" replace />;
+  if (!isGlobalSaas && allowGlobalSaas) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
@@ -42,13 +44,14 @@ function PublicRoute({
   children: React.ReactNode;
   allowAuthenticated?: boolean;
 }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   if (isLoading) {
     return <LoadingScreen />;
   }
 
-  return allowAuthenticated || !isAuthenticated ? <>{children}</> : <Navigate to="/" replace />;
+  if (allowAuthenticated || !isAuthenticated) return <>{children}</>;
+  return <Navigate to={user?.rol === 'ADMIN_SAAS' ? '/saas-admin' : '/'} replace />;
 }
 
 export default function App() {
