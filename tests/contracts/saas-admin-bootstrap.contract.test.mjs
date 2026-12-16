@@ -23,9 +23,10 @@ test('el Administrador SaaS global no requiere ni recibe un tenant operativo', a
 });
 
 test('el aprovisionamiento es CLI server-only, exige contraseña externa y usa bcrypt', async () => {
-  const [cli, authController] = await Promise.all([
+  const [cli, authController, docs] = await Promise.all([
     read('backend/prisma/provision-saas-admin.ts'),
     read('backend/src/auth/auth.controller.ts'),
+    read('docs/SAAS_ADMIN_BOOTSTRAP.md'),
   ]);
 
   assert.match(cli, /SAAS_ADMIN_PROVISIONING !== 'true'/);
@@ -33,6 +34,8 @@ test('el aprovisionamiento es CLI server-only, exige contraseña externa y usa b
   assert.match(cli, /bcrypt\.hash\(password, 12\)/);
   assert.match(cli, /empresaId: null/);
   assert.doesNotMatch(authController, /provision|bootstrap|createSaasAdmin/i);
+  assert.match(docs, /read -r -s SAAS_ADMIN_PASSWORD/);
+  assert.doesNotMatch(docs, /SAAS_ADMIN_PASSWORD\s*=\s*['"`]/);
 });
 
 test('la revocación invalida autorización y sesión', async () => {
@@ -44,4 +47,7 @@ test('la revocación invalida autorización y sesión', async () => {
   assert.match(service, /activo: false/);
   assert.match(service, /tokenVersion: \{ increment: 1 \}/);
   assert.match(service, /refreshToken: null/);
+  assert.match(service, /pg_advisory_xact_lock/);
+  assert.match(service, /administradorSaaS\.count/);
+  assert.match(service, /último Administrador SaaS activo/);
 });

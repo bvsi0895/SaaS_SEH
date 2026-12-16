@@ -26,10 +26,16 @@ fuera del proceso HTTP. La contraseña nunca se pasa como argumento ni se
 guarda en el repositorio:
 
 ```bash
-SAAS_ADMIN_PROVISIONING=true \
-SAAS_ADMIN_PASSWORD='una-contraseña-generada-de-al-menos-16-caracteres' \
+read -r -s SAAS_ADMIN_PASSWORD
+export SAAS_ADMIN_PROVISIONING=true SAAS_ADMIN_PASSWORD
+trap 'unset SAAS_ADMIN_PASSWORD SAAS_ADMIN_PROVISIONING' EXIT
 pnpm --filter seh-backend saas-admin:provision --email jconti@creativewebsite.com.ar
 ```
+
+La primera línea solicita la contraseña por entrada oculta, por lo que no queda
+en el historial del shell. En producción también puede inyectarse desde el
+gestor de secretos del servidor. No usar una asignación literal de contraseña
+en la línea de comandos.
 
 `SAAS_ADMIN_PASSWORD` debe tener al menos 16 caracteres. El CLI se niega a
 convertir una cuenta operativa existente. Si la autorización global fue
@@ -48,8 +54,10 @@ Authorization: Bearer <token-global>
 
 La operación marca `administradores_saas.activo = false`, incrementa
 `Usuario.tokenVersion` y elimina el refresh token dentro de una transacción.
-Los access tokens dejan de ser aceptados por `JwtStrategy` y los refresh tokens
-quedan invalidados.
+Las revocaciones toman un lock advisory transaccional y no permiten dejar el
+sistema sin ningún Administrador SaaS global activo; ese intento responde HTTP
+409. Los access tokens dejan de ser aceptados por `JwtStrategy` y los refresh
+tokens quedan invalidados para las cuentas efectivamente revocadas.
 
 ## Cuenta inicial prevista
 
