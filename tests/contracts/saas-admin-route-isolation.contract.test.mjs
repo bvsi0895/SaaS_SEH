@@ -20,6 +20,10 @@ test('las rutas web separan la identidad global del layout operativo', async () 
   assert.match(authContext, /setUser\(null\)/);
   assert.match(authContext, /userToSync\?\.rol === 'ADMIN_SAAS' \? \[\] : await authApi\.getContexts/);
   assert.match(authContext, /AUTH_SESSION_CHANGED_EVENT/);
+  assert.match(authContext, /type SessionValidationMode = 'initial' \| 'silent'/);
+  assert.match(authContext, /checkAuth\('silent'\)/);
+  assert.match(authContext, /if \(isInitialValidation\) setIsLoading\(true\)/);
+  assert.match(authContext, /sessionSnapshot\.current !== sessionFingerprint\(nextSession\)/);
   assert.match(client, /AUTH_SESSION_CHANGED_EVENT/);
   assert.match(client, /dispatchEvent\(new Event\(AUTH_SESSION_CHANGED_EVENT\)\)/);
   assert.match(saasPage, /const \{ user, logout \} = useAuth\(\)/);

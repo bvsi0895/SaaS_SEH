@@ -20,27 +20,54 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+type SessionValidationMode = 'initial' | 'silent';
+
+interface ResolvedSession {
+  user: Usuario | null;
+  contextos: ContextoAutorizado[];
+  activeContextId: string | null;
+}
+
+function sessionFingerprint(session: ResolvedSession) {
+  return JSON.stringify({
+    user: session.user && {
+      id: session.user.id,
+      rol: session.user.rol,
+      empresaId: session.user.empresaId,
+      organizacionId: session.user.organizacionId || null,
+      organizacionEmpresaId: session.user.organizacionEmpresaId || null,
+      rolOrganizacion: session.user.rolOrganizacion || null,
+    },
+    activeContextId: session.activeContextId,
+    contextos: session.contextos
+      .map((context) => ({
+        organizacionId: context.organizacionId,
+        organizacionEmpresaId: context.organizacionEmpresaId,
+        empresaId: context.empresaId,
+        organizacionMiembroId: context.organizacionMiembroId,
+        accesoEmpresaId: context.accesoEmpresaId,
+        rol: context.rol,
+        rolOrganizacion: context.rolOrganizacion || null,
+        organizacionNombre: context.organizacionNombre || null,
+        empresaNombre: context.empresaNombre || null,
+      }))
+      .sort((a, b) => a.organizacionEmpresaId.localeCompare(b.organizacionEmpresaId)),
+  });
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Usuario | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [contextos, setContextos] = useState<ContextoAutorizado[]>([]);
   const [activeContextId, setActiveContextId] = useState<string | null>(null);
   const queryClient = useQueryClient();
-  const previousUserId = useRef<string | null>(null);
+  const sessionSnapshot = useRef<string | null>(null);
 
   const clearSessionCache = useCallback(() => {
     queryClient.clear();
   }, [queryClient]);
 
-  useEffect(() => {
-    const currentUserId = user?.id || null;
-    if (previousUserId.current !== null && previousUserId.current !== currentUserId) {
-      clearSessionCache();
-    }
-    previousUserId.current = currentUserId;
-  }, [clearSessionCache, user?.id]);
-
-  const loadContexts = useCallback(async (userToSync: Usuario | null = null) => {
+  const resolveSession = useCallback(async (userToSync: Usuario | null = null): Promise<ResolvedSession> => {
     // Una identidad global no tiene contexto operativo. Evitar esta consulta
     // también impide que una respuesta de tenancy deje una identidad stale en
     // pantalla durante un refresh de sesión.
@@ -50,46 +77,72 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ? saved
       : available[0]?.organizacionEmpresaId || null;
     const selectedContext = available.find((context) => context.organizacionEmpresaId === selected);
-    setContextos(available);
-    setActiveContextId(selected);
-    if (userToSync) setUser(syncUserWithContext(userToSync, selectedContext));
-    if (selected) localStorage.setItem('activeOrganizacionEmpresaId', selected);
-    else localStorage.removeItem('activeOrganizacionEmpresaId');
+    return {
+      user: syncUserWithContext(userToSync, selectedContext),
+      contextos: available,
+      activeContextId: selected,
+    };
   }, []);
 
-  const checkAuth = useCallback(async () => {
-    setIsLoading(true);
+  const commitSession = useCallback((session: ResolvedSession) => {
+    setContextos(session.contextos);
+    setActiveContextId(session.activeContextId);
+    setUser(session.user);
+    if (session.activeContextId) localStorage.setItem('activeOrganizacionEmpresaId', session.activeContextId);
+    else localStorage.removeItem('activeOrganizacionEmpresaId');
+    sessionSnapshot.current = sessionFingerprint(session);
+  }, []);
+
+  const loadContexts = useCallback(async (userToSync: Usuario | null = null) => {
+    const session = await resolveSession(userToSync);
+    commitSession(session);
+    return session.user;
+  }, [commitSession, resolveSession]);
+
+  const clearInvalidSession = useCallback(() => {
+    sessionSnapshot.current = null;
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('activeOrganizacionEmpresaId');
+    setUser(null);
+    setContextos([]);
+    setActiveContextId(null);
     clearSessionCache();
+  }, [clearSessionCache]);
+
+  const checkAuth = useCallback(async (mode: SessionValidationMode = 'initial') => {
+    const isInitialValidation = mode === 'initial';
+    if (isInitialValidation) setIsLoading(true);
     const token = localStorage.getItem('accessToken');
     if (!token) {
-      setUser(null);
-      setContextos([]);
-      setActiveContextId(null);
-      setIsLoading(false);
+      clearInvalidSession();
+      if (isInitialValidation) setIsLoading(false);
       return;
     }
 
     try {
       const userData = await authApi.getProfile();
-      await loadContexts(userData);
+      const nextSession = await resolveSession(userData);
+      if (sessionSnapshot.current !== sessionFingerprint(nextSession)) {
+        // Solo cambiaremos el árbol autenticado cuando la identidad o el
+        // contexto autorizado realmente hayan cambiado. Una renovación normal
+        // conserva MainLayout y los estados locales de sus formularios.
+        clearSessionCache();
+        commitSession(nextSession);
+      }
     } catch {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('activeOrganizacionEmpresaId');
-      setUser(null);
-      setContextos([]);
-      setActiveContextId(null);
+      clearInvalidSession();
     } finally {
-      setIsLoading(false);
+      if (isInitialValidation) setIsLoading(false);
     }
-  }, [clearSessionCache, loadContexts]);
+  }, [clearInvalidSession, clearSessionCache, commitSession, resolveSession]);
 
   useEffect(() => {
-    checkAuth();
+    void checkAuth('initial');
   }, [checkAuth]);
 
   useEffect(() => {
-    const revalidateSession = () => { void checkAuth(); };
+    const revalidateSession = () => { void checkAuth('silent'); };
     const revalidateStorageSession = (event: StorageEvent) => {
       if (event.key === 'accessToken' || event.key === 'refreshToken' || event.key === 'activeOrganizacionEmpresaId') {
         revalidateSession();
@@ -126,13 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignorar errores de logout
     } finally {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('activeOrganizacionEmpresaId');
-      setUser(null);
-      setContextos([]);
-      setActiveContextId(null);
-      clearSessionCache();
+      clearInvalidSession();
     }
   };
 
@@ -144,10 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!contextos.some((context) => context.organizacionEmpresaId === contextId)) {
       throw new Error('Contexto no autorizado');
     }
-    const selectedContext = contextos.find((context) => context.organizacionEmpresaId === contextId);
     localStorage.setItem('activeOrganizacionEmpresaId', contextId);
-    setActiveContextId(contextId);
-    setUser((currentUser) => syncUserWithContext(currentUser, selectedContext));
     clearSessionCache();
     await loadContexts(user);
   };
