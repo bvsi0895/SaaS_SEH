@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authApi } from '../api/auth';
+import { AUTH_SESSION_CHANGED_EVENT } from '../api/client';
 import type { Usuario, LoginCredentials, RegisterData, ContextoAutorizado } from '../types';
 import { syncUserWithContext } from './contextRole';
 
@@ -40,7 +41,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clearSessionCache, user?.id]);
 
   const loadContexts = useCallback(async (userToSync: Usuario | null = null) => {
-    const available = await authApi.getContexts();
+    // Una identidad global no tiene contexto operativo. Evitar esta consulta
+    // también impide que una respuesta de tenancy deje una identidad stale en
+    // pantalla durante un refresh de sesión.
+    const available = userToSync?.rol === 'ADMIN_SAAS' ? [] : await authApi.getContexts();
     const saved = localStorage.getItem('activeOrganizacionEmpresaId');
     const selected = available.some((context) => context.organizacionEmpresaId === saved)
       ? saved
@@ -54,9 +58,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const checkAuth = useCallback(async () => {
+    setIsLoading(true);
     clearSessionCache();
     const token = localStorage.getItem('accessToken');
     if (!token) {
+      setUser(null);
+      setContextos([]);
+      setActiveContextId(null);
       setIsLoading(false);
       return;
     }
@@ -68,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('activeOrganizacionEmpresaId');
+      setUser(null);
       setContextos([]);
       setActiveContextId(null);
     } finally {
@@ -77,6 +86,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     checkAuth();
+  }, [checkAuth]);
+
+  useEffect(() => {
+    const revalidateSession = () => { void checkAuth(); };
+    const revalidateStorageSession = (event: StorageEvent) => {
+      if (event.key === 'accessToken' || event.key === 'refreshToken' || event.key === 'activeOrganizacionEmpresaId') {
+        revalidateSession();
+      }
+    };
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, revalidateSession);
+    window.addEventListener('storage', revalidateStorageSession);
+    return () => {
+      window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, revalidateSession);
+      window.removeEventListener('storage', revalidateStorageSession);
+    };
   }, [checkAuth]);
 
   const login = async (credentials: LoginCredentials): Promise<Usuario> => {

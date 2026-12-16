@@ -10,6 +10,7 @@ export type PublicRequestConfig = AxiosRequestConfig & {
 type InternalRequestConfig = InternalAxiosRequestConfig & PublicRequestConfig;
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
+export const AUTH_SESSION_CHANGED_EVENT = 'seh-auth-session-changed';
 
 export const apiClient = axios.create({
   baseURL: API_URL,
@@ -57,6 +58,7 @@ apiClient.interceptors.response.use(
           const { accessToken, refreshToken: newRefreshToken } = response.data;
           localStorage.setItem('accessToken', accessToken);
           localStorage.setItem('refreshToken', newRefreshToken);
+          window.dispatchEvent(new Event(AUTH_SESSION_CHANGED_EVENT));
 
           if (originalRequest.headers) {
             originalRequest.headers.Authorization = `Bearer ${accessToken}`;
@@ -68,6 +70,7 @@ apiClient.interceptors.response.use(
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
           localStorage.removeItem('activeOrganizacionEmpresaId');
+          window.dispatchEvent(new Event(AUTH_SESSION_CHANGED_EVENT));
           window.location.href = '/login';
           return Promise.reject(error);
         }

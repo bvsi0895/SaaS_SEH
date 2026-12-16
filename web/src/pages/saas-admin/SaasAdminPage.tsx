@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
@@ -9,6 +10,7 @@ import {
   Business as BusinessIcon, CheckCircle as CheckCircleIcon, Event as EventIcon,
   History as HistoryIcon, PauseCircle as PauseCircleIcon, PlayCircle as PlayCircleIcon,
   Search as SearchIcon, Warning as WarningIcon,
+  Logout as LogoutIcon,
 } from '@mui/icons-material';
 import PageHeader from '../../components/common/PageHeader';
 import EmptyState from '../../components/common/EmptyState';
@@ -122,7 +124,8 @@ function OrganizationDetailDialog({
 
 export default function SaasAdminPage() {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const { showSuccess, showError } = useSnackbar();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState(0);
@@ -135,6 +138,11 @@ export default function SaasAdminPage() {
   const [trialDays, setTrialDays] = useState('15');
   const [planId, setPlanId] = useState('');
   const [finPeriodo, setFinPeriodo] = useState('');
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
 
   const plans = useQuery({ queryKey: queryKeys.saasAdminPlans(user?.id), queryFn: saasApi.listPlans, enabled: !!user?.id });
   const organizations = useQuery({ queryKey: queryKeys.saasAdminOrganizations(user?.id), queryFn: saasApi.listOrganizations, enabled: !!user?.id && plans.isSuccess });
@@ -192,7 +200,10 @@ export default function SaasAdminPage() {
   if (organizations.isError) return isSaasForbidden(organizations.error) ? <AccessDenied /> : <Alert severity="error">{saasErrorMessage(organizations.error, 'No se pudo cargar el panel SaaS.')}</Alert>;
 
   return <Box>
-    <PageHeader title="Administración SaaS" subtitle="Control central de consultoras, planes y suscripciones" />
+    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'flex-start' }} spacing={1} sx={{ mb: 3 }}>
+      <PageHeader title="Administración SaaS" subtitle="Control central de consultoras, planes y suscripciones" />
+      <Button startIcon={<LogoutIcon />} variant="outlined" onClick={() => void handleLogout()}>Cerrar sesión</Button>
+    </Stack>
     <Grid container spacing={2} sx={{ mb: 3 }}>
       <Grid item xs={6} md={2}><MetricCard label="Consultoras" value={metrics.total} color="#1976d2" icon={<BusinessIcon />} /></Grid>
       <Grid item xs={6} md={2}><MetricCard label="En demo" value={metrics.trial} color="#0288d1" icon={<EventIcon />} /></Grid>
