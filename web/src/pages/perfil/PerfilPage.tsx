@@ -20,6 +20,7 @@ import { authApi } from '../../api/auth';
 import PageHeader from '../../components/common/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSnackbar } from '../../contexts/SnackbarContext';
+import type { Usuario } from '../../types';
 
 interface ChangePasswordForm {
   currentPassword: string;
@@ -27,7 +28,8 @@ interface ChangePasswordForm {
   confirmPassword: string;
 }
 
-const rolLabels = {
+const rolLabels: Record<Usuario['rol'], string> = {
+  ADMIN_SAAS: 'Administrador SaaS',
   ADMIN_EMPRESA: 'Administrador de Empresa',
   SUPERVISOR: 'Supervisor',
   TECNICO: 'Tecnico',

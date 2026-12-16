@@ -192,13 +192,22 @@ export class AdministracionService {
   }
 
   async addMember(organizacionId: string, organizacionEmpresaId: string, usuarioId: string, dto: AddMiembroDto) {
+    if (dto.rolOperativo === Rol.ADMIN_SAAS) {
+      throw new ForbiddenException('ADMIN_SAAS no puede asignarse como rol operativo');
+    }
     const current = await this.assertAdmin(organizacionId, usuarioId);
     const relation = await this.getRelation(organizacionId, organizacionEmpresaId);
     if (dto.rol === RolOrganizacion.OWNER || (dto.rol === RolOrganizacion.ADMIN_ORGANIZACION && current.rol !== RolOrganizacion.OWNER)) {
       throw new ForbiddenException('No puede asignar ese rol organizacional');
     }
-    const target = await this.prisma.usuario.findUnique({ where: { email: dto.email.toLowerCase() }, select: { id: true } });
+    const target = await this.prisma.usuario.findUnique({
+      where: { email: dto.email.toLowerCase() },
+      select: { id: true, rol: true, empresaId: true },
+    });
     if (!target) throw new NotFoundException('El usuario debe existir antes de ser incorporado');
+    if (target.rol === Rol.ADMIN_SAAS && target.empresaId === null) {
+      throw new ForbiddenException('Una identidad ADMIN_SAAS global no puede incorporarse a una consultora');
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const existingMember = await tx.organizacionMiembro.findUnique({
@@ -360,10 +369,19 @@ export class AdministracionService {
   }
 
   async assignAccess(organizacionId: string, usuarioId: string, relationId: string, dto: AssignAccessDto) {
+    if (dto.rol === Rol.ADMIN_SAAS) {
+      throw new ForbiddenException('ADMIN_SAAS no puede asignarse como rol operativo');
+    }
     await this.assertAdmin(organizacionId, usuarioId);
     const relation = await this.getRelation(organizacionId, relationId);
-    const member = await this.prisma.organizacionMiembro.findFirst({ where: { id: dto.organizacionMiembroId, organizacionId, activa: true }, select: { id: true } });
+    const member = await this.prisma.organizacionMiembro.findFirst({
+      where: { id: dto.organizacionMiembroId, organizacionId, activa: true },
+      select: { id: true, usuario: { select: { rol: true, empresaId: true } } },
+    });
     if (!member) throw new NotFoundException('Membresía no encontrada');
+    if (member.usuario.rol === Rol.ADMIN_SAAS && member.usuario.empresaId === null) {
+      throw new ForbiddenException('Una identidad ADMIN_SAAS global no puede recibir acceso operativo');
+    }
     const establishmentIds = Array.from(new Set(dto.establecimientoIds || []));
     if (dto.rol === Rol.TECNICO && establishmentIds.length > 0) {
       const establishments = await this.prisma.establecimiento.findMany({ where: { id: { in: establishmentIds }, empresaId: relation.empresaId, activo: true }, select: { id: true } });

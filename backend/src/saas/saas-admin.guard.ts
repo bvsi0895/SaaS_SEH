@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { PrismaService } from '../prisma/prisma.service';
+import { Rol } from '@prisma/client';
 
 /**
  * Autorización del plano de control. No usa Rol, OWNER ni el contexto de una
@@ -19,7 +20,11 @@ export class SaasAdminGuard extends AuthGuard('jwt') implements CanActivate {
     if (!authenticated || !userId) throw new ForbiddenException('Administrador SaaS no autenticado');
 
     const administrator = await this.prisma.administradorSaaS.findFirst({
-      where: { usuarioId: userId, activo: true, usuario: { activo: true } },
+      where: {
+        usuarioId: userId,
+        activo: true,
+        usuario: { activo: true, empresaId: null, rol: Rol.ADMIN_SAAS },
+      },
       select: { id: true },
     });
     if (!administrator) throw new ForbiddenException('Se requiere una autorización de administrador SaaS');

@@ -15,6 +15,7 @@ datasource db {
 // ============================================
 
 enum Rol {
+  ADMIN_SAAS
   ADMIN_EMPRESA
   SUPERVISOR
   TECNICO
@@ -208,8 +209,8 @@ model Usuario {
   updatedAt    DateTime  @updatedAt
 
   // Relación con empresa
-  empresaId String
-  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  empresaId String?
+  empresa   Empresa? @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
   // Relaciones
   inspeccionesCreadas      Inspeccion[]             @relation("InspeccionCreadaPor")

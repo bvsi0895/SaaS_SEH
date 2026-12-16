@@ -40,6 +40,11 @@ export class SaasAdminController {
   @Get('organizaciones/:id/auditoria')
   listAudit(@Param('id', ParseUUIDPipe) id: string) { return this.commercial.listAudit(id); }
 
+  @Patch('administradores/:usuarioId/revocacion')
+  revokeAdministrator(@Param('usuarioId', ParseUUIDPipe) usuarioId: string) {
+    return this.commercial.revokeAdministrator(usuarioId);
+  }
+
   @Post('organizaciones/:id/prueba')
   startTrial(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') actorId: string, @Body() dto: StartTrialDto) {
     return this.commercial.startTrial(id, actorId, dto.planId, dto.dias, dto.motivo);

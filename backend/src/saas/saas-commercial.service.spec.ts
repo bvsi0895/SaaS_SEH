@@ -78,6 +78,97 @@ describe('SaasCommercialService', () => {
     expect(tx.suscripcionSaaS.create).toHaveBeenCalledTimes(1);
     expect(tx.auditoriaSuscripcionSaaS.create).toHaveBeenCalledTimes(1);
   });
+
+  it('devuelve 409 y no invalida la sesión del último administrador', async () => {
+    const tx = {
+      $executeRaw: jest.fn().mockResolvedValue(0),
+      administradorSaaS: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'grant-1', usuarioId: 'admin-1' }),
+        count: jest.fn().mockResolvedValue(1),
+        update: jest.fn(),
+      },
+      usuario: { update: jest.fn() },
+    };
+    const prisma = {
+      $transaction: jest.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(tx)),
+    };
+    const service = new SaasCommercialService(prisma as never, config as never);
+
+    await expect(service.revokeAdministrator('admin-1')).rejects.toBeInstanceOf(ConflictException);
+    expect(tx.administradorSaaS.update).not.toHaveBeenCalled();
+    expect(tx.usuario.update).not.toHaveBeenCalled();
+  });
+
+  it('revoca el permiso SaaS e invalida las sesiones existentes cuando queda otro administrador', async () => {
+    const tx = {
+      $executeRaw: jest.fn().mockResolvedValue(0),
+      administradorSaaS: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'grant-1', usuarioId: 'admin-1' }),
+        count: jest.fn().mockResolvedValue(2),
+        update: jest.fn(),
+      },
+      usuario: { update: jest.fn() },
+    };
+    const prisma = {
+      $transaction: jest.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(tx)),
+    };
+    const service = new SaasCommercialService(prisma as never, config as never);
+
+    await expect(service.revokeAdministrator('admin-1')).resolves.toEqual({ usuarioId: 'admin-1', activo: false });
+    expect(tx.administradorSaaS.update).toHaveBeenCalledWith({ where: { id: 'grant-1' }, data: { activo: false } });
+    expect(tx.usuario.update).toHaveBeenCalledWith({ where: { id: 'admin-1' }, data: { tokenVersion: { increment: 1 }, refreshToken: null } });
+  });
+
+  it('serializa revocaciones concurrentes y conserva al último administrador', async () => {
+    const activeAdministrators = new Set(['admin-1', 'admin-2']);
+    type Release = () => void;
+    let lockTail = Promise.resolve();
+    const acquireLock = async (): Promise<Release> => {
+      const previous = lockTail;
+      let release!: Release;
+      lockTail = new Promise<void>((resolve) => { release = resolve; });
+      await previous;
+      return release;
+    };
+
+    const prisma = {
+      $transaction: jest.fn(async (callback: (client: unknown) => Promise<unknown>) => {
+        let release: Release | undefined;
+        const tx = {
+          $executeRaw: jest.fn(async () => {
+            release = await acquireLock();
+            return 0;
+          }),
+          administradorSaaS: {
+            findFirst: jest.fn(async ({ where }: { where: { usuarioId: string } }) => activeAdministrators.has(where.usuarioId)
+              ? { id: `grant-${where.usuarioId}`, usuarioId: where.usuarioId }
+              : null),
+            count: jest.fn(async () => activeAdministrators.size),
+            update: jest.fn(async ({ where }: { where: { id: string } }) => {
+              activeAdministrators.delete(where.id.replace('grant-', ''));
+              return undefined;
+            }),
+          },
+          usuario: { update: jest.fn().mockResolvedValue(undefined) },
+        };
+        try {
+          return await callback(tx);
+        } finally {
+          release?.();
+        }
+      }),
+    };
+    const service = new SaasCommercialService(prisma as never, config as never);
+
+    const results = await Promise.allSettled([
+      service.revokeAdministrator('admin-1'),
+      service.revokeAdministrator('admin-2'),
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected' && result.reason instanceof ConflictException)).toHaveLength(1);
+    expect(activeAdministrators.size).toBe(1);
+  });
 });
 
 

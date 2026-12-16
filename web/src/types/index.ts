@@ -1,5 +1,5 @@
 // Enums
-export type Rol = 'ADMIN_EMPRESA' | 'SUPERVISOR' | 'TECNICO';
+export type Rol = 'ADMIN_SAAS' | 'ADMIN_EMPRESA' | 'SUPERVISOR' | 'TECNICO';
 export type TipoChecklist =
   | 'GENERAL'
   | 'EPP'
@@ -25,7 +25,7 @@ export interface Usuario {
   apellido: string;
   rol: Rol;
   activo: boolean;
-  empresaId: string;
+  empresaId: string | null;
   createdAt: string;
   updatedAt: string;
   organizacionId?: string;

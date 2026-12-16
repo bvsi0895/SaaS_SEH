@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import {
   Box,
@@ -20,6 +20,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
+  const navigate = useNavigate();
 
   const {
     register,
@@ -32,7 +33,8 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      await login(data);
+      const user = await login(data);
+      navigate(user.rol === 'ADMIN_SAAS' ? '/saas-admin' : '/');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al iniciar sesion');
     } finally {
