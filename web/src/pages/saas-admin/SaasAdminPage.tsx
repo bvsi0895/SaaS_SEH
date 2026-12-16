@@ -29,7 +29,7 @@ const formatDate = (value: string | null | undefined) => value ? new Intl.DateTi
 const expiry = (organization: SaasOrganization) => {
   const subscription = organization.suscripcion;
   if (!subscription) return null;
-  return subscription.estadoEfectivo === 'TRIAL' ? subscription.pruebaFinalizaEn : subscription.finPeriodo;
+  return subscription.estado === 'TRIAL' ? subscription.pruebaFinalizaEn : subscription.finPeriodo;
 };
 
 type Operation = 'trial' | 'activate' | 'suspend' | 'cancel';
@@ -78,7 +78,7 @@ function OrganizationDetailDialog({
               ['Estado', stateLabels[subscription.estadoEfectivo]],
               ['Plan', subscription.plan.nombre],
               ['Inicio', formatDate(subscription.inicio)],
-              ['Vencimiento', formatDate(subscription.estadoEfectivo === 'TRIAL' ? subscription.pruebaFinalizaEn : subscription.finPeriodo)],
+              ['Vencimiento', formatDate(subscription.estado === 'TRIAL' ? subscription.pruebaFinalizaEn : subscription.finPeriodo)],
             ].map(([label, value]) => <Grid item xs={6} md={3} key={label}>
               <Typography variant="caption" color="text.secondary">{label}</Typography>
               <Typography fontWeight={600}>{value}</Typography>

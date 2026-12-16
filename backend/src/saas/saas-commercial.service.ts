@@ -83,6 +83,27 @@ export class SaasCommercialService {
     return this.toStatus(subscription);
   }
 
+  async revokeAdministrator(usuarioId: string) {
+    const administrator = await this.prisma.administradorSaaS.findFirst({
+      where: { usuarioId, activo: true },
+      select: { id: true, usuarioId: true },
+    });
+    if (!administrator) throw new NotFoundException('Administrador SaaS no encontrado o ya revocado');
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.administradorSaaS.update({
+        where: { id: administrator.id },
+        data: { activo: false },
+      });
+      await tx.usuario.update({
+        where: { id: usuarioId },
+        data: { tokenVersion: { increment: 1 }, refreshToken: null },
+      });
+    });
+
+    return { usuarioId: administrator.usuarioId, activo: false };
+  }
+
   async getOrganizationStatus(organizacionId: string) {
     const subscription = await this.prisma.suscripcionSaaS.findUnique({
       where: { organizacionId },

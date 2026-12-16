@@ -5,6 +5,7 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { TenancyService } from '../../tenancy/tenancy.service';
 import { ALLOW_COMMERCIAL_RECOVERY } from '../../saas/commercial-access.decorator';
 import { SaasCommercialService } from '../../saas/saas-commercial.service';
+import { ALLOW_GLOBAL_SAAS } from '../decorators/global-saas.decorator';
 
 /**
  * Guard de autenticación JWT
@@ -21,7 +22,10 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     super();
   }
 
-  private async attachTenantContext(request: { user: { id: string; empresaId: string } }, organizationCompanyId?: string) {
+  private async attachTenantContext(request: { user: { id: string; empresaId: string | null } }, organizationCompanyId?: string) {
+    if (!request.user.empresaId) {
+      throw new UnauthorizedException('No existe un contexto operativo para esta identidad');
+    }
     const resolvedContext = await this.tenancy.resolveForUser(
       request.user.id,
       request.user.empresaId,
@@ -46,6 +50,16 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
 
     const allowed = await super.canActivate(context) as boolean;
     const request = context.switchToHttp().getRequest();
+    const allowGlobalSaas = this.reflector.getAllAndOverride<boolean>(ALLOW_GLOBAL_SAAS, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (request.user?.esAdministradorSaaS && !request.user?.empresaId) {
+      if (!allowGlobalSaas) {
+        throw new UnauthorizedException('El Administrador SaaS no tiene acceso operativo multi-tenant');
+      }
+      return allowed;
+    }
     const requestedContext = request.headers['x-organizacion-empresa-id'];
     const organizationCompanyId = Array.isArray(requestedContext)
       ? requestedContext[0]

@@ -78,6 +78,22 @@ describe('SaasCommercialService', () => {
     expect(tx.suscripcionSaaS.create).toHaveBeenCalledTimes(1);
     expect(tx.auditoriaSuscripcionSaaS.create).toHaveBeenCalledTimes(1);
   });
+
+  it('revoca el permiso SaaS e invalida las sesiones existentes en una transacción', async () => {
+    const tx = {
+      administradorSaaS: { update: jest.fn() },
+      usuario: { update: jest.fn() },
+    };
+    const prisma = {
+      administradorSaaS: { findFirst: jest.fn().mockResolvedValue({ id: 'grant-1', usuarioId: 'admin-1' }) },
+      $transaction: jest.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(tx)),
+    };
+    const service = new SaasCommercialService(prisma as never, config as never);
+
+    await expect(service.revokeAdministrator('admin-1')).resolves.toEqual({ usuarioId: 'admin-1', activo: false });
+    expect(tx.administradorSaaS.update).toHaveBeenCalledWith({ where: { id: 'grant-1' }, data: { activo: false } });
+    expect(tx.usuario.update).toHaveBeenCalledWith({ where: { id: 'admin-1' }, data: { tokenVersion: { increment: 1 }, refreshToken: null } });
+  });
 });
 
 

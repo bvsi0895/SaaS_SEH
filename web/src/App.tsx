@@ -23,14 +23,16 @@ import LoadingScreen from './components/common/LoadingScreen';
 import AdministracionPage from './pages/administracion/AdministracionPage';
 import SaasAdminPage from './pages/saas-admin/SaasAdminPage';
 
-function PrivateRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+function PrivateRoute({ children, allowGlobalSaas = false }: { children: React.ReactNode; allowGlobalSaas?: boolean }) {
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   if (isLoading) {
     return <LoadingScreen />;
   }
 
-  return isAuthenticated ? <>{children}</> : <Navigate to="/login" replace />;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!allowGlobalSaas && user?.rol === 'ADMIN_SAAS') return <Navigate to="/saas-admin" replace />;
+  return <>{children}</>;
 }
 
 function PublicRoute({
@@ -73,7 +75,7 @@ export default function App() {
       <Route
         path="/saas-admin"
         element={
-          <PrivateRoute>
+          <PrivateRoute allowGlobalSaas>
             <SaasAdminPage />
           </PrivateRoute>
         }

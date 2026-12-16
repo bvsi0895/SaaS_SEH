@@ -49,6 +49,13 @@ export class AuthService {
     return this.commercial;
   }
 
+  private async activeSaasAdministrator(userId: string) {
+    return this.prisma.administradorSaaS.findFirst({
+      where: { usuarioId: userId, activo: true },
+      select: { id: true },
+    });
+  }
+
   /**
    * Validar credenciales de usuario
    */
@@ -84,8 +91,12 @@ export class AuthService {
       throw new UnauthorizedException('Verifique su correo electrónico antes de iniciar sesión');
     }
 
-    if (!usuario.empresa.activa) {
-      throw new UnauthorizedException('Empresa desactivada');
+    if (usuario.empresaId) {
+      if (!usuario.empresa || !usuario.empresa.activa) {
+        throw new UnauthorizedException('Empresa desactivada');
+      }
+    } else if (usuario.rol !== Rol.ADMIN_SAAS || !(await this.activeSaasAdministrator(usuario.id))) {
+      throw new UnauthorizedException('La identidad no tiene autorización de Administrador SaaS');
     }
 
     const { password: _, refreshToken: __, ...result } = usuario;
@@ -103,7 +114,9 @@ export class AuthService {
     }
 
     // Generar tokens
-    const context = await this.tenancy.resolveForUser(usuario.id, usuario.empresaId);
+    const context = usuario.empresaId
+      ? await this.tenancy.resolveForUser(usuario.id, usuario.empresaId)
+      : undefined;
     const tokens = await this.generateTokens(usuario, context);
 
     // Actualizar último acceso y guardar refresh token
@@ -122,8 +135,8 @@ export class AuthService {
         email: usuario.email,
         nombre: usuario.nombre,
         apellido: usuario.apellido,
-        rol: context.rol ?? usuario.rol,
-        rolOrganizacion: context.rolOrganizacion,
+        rol: context?.rol ?? usuario.rol,
+        rolOrganizacion: context?.rolOrganizacion,
         empresaId: usuario.empresaId,
         activo: usuario.activo,
       },
@@ -205,7 +218,8 @@ export class AuthService {
       return created;
     });
 
-    // Generar tokens
+    // El registro legacy siempre crea una identidad operativa con empresa.
+    if (!usuario.empresaId) throw new InternalServerErrorException('El usuario registrado no tiene empresa operativa');
     const context = await this.tenancy.resolveForUser(usuario.id, usuario.empresaId);
     const tokens = await this.generateTokens(usuario, context);
 
@@ -454,15 +468,19 @@ export class AuthService {
     // El contexto incluido en el refresh token no es autoridad por sí mismo:
     // se vuelve a resolver contra membresías, relación y acceso vigentes.
     // Esto preserva el contexto activo sin reactivar accesos revocados.
-    let context: Awaited<ReturnType<TenancyService['resolveForUser']>>;
-    try {
-      context = await this.tenancy.resolveForUser(
-        usuario.id,
-        usuario.empresaId,
-        payload.organizacionEmpresaId,
-      );
-    } catch {
-      throw new UnauthorizedException('El contexto del token de refresco ya no está autorizado');
+    let context: Awaited<ReturnType<TenancyService['resolveForUser']>> | undefined;
+    if (usuario.empresaId) {
+      try {
+        context = await this.tenancy.resolveForUser(
+          usuario.id,
+          usuario.empresaId,
+          payload.organizacionEmpresaId,
+        );
+      } catch {
+        throw new UnauthorizedException('El contexto del token de refresco ya no está autorizado');
+      }
+    } else if (usuario.rol !== Rol.ADMIN_SAAS || !(await this.activeSaasAdministrator(usuario.id))) {
+      throw new UnauthorizedException('La autorización de Administrador SaaS fue revocada');
     }
 
     const tokens = await this.generateTokens(usuario, context);
@@ -512,17 +530,19 @@ export class AuthService {
    * Generar access token y refresh token
    */
   private async generateTokens(
-    usuario: { id: string; email: string; empresaId: string; rol: string; tokenVersion: number },
+    usuario: { id: string; email: string; empresaId: string | null; rol: string; tokenVersion: number },
     resolvedContext?: Awaited<ReturnType<TenancyService['resolveForUser']>>,
   ) {
-    const context = resolvedContext || await this.tenancy.resolveForUser(usuario.id, usuario.empresaId);
+    const context = resolvedContext || (usuario.empresaId
+      ? await this.tenancy.resolveForUser(usuario.id, usuario.empresaId)
+      : undefined);
     const payload = {
       sub: usuario.id,
       email: usuario.email,
       empresaId: usuario.empresaId,
-      rol: context.rol ?? usuario.rol,
+      rol: context?.rol ?? usuario.rol,
       tokenVersion: usuario.tokenVersion,
-      organizacionEmpresaId: context.organizacionEmpresaId,
+      ...(context?.organizacionEmpresaId ? { organizacionEmpresaId: context.organizacionEmpresaId } : {}),
     };
 
     const [accessToken, refreshToken] = await Promise.all([

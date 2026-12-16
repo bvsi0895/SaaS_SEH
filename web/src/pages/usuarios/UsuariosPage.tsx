@@ -43,12 +43,14 @@ function getBackendErrorMessage(error: unknown, fallback: string): string {
 }
 
 const rolLabels: Record<Rol, string> = {
+  ADMIN_SAAS: 'Administrador SaaS',
   ADMIN_EMPRESA: 'Administrador',
   SUPERVISOR: 'Supervisor',
   TECNICO: 'Tecnico',
 };
 
 const rolColors: Record<Rol, 'primary' | 'secondary' | 'default'> = {
+  ADMIN_SAAS: 'primary',
   ADMIN_EMPRESA: 'primary',
   SUPERVISOR: 'secondary',
   TECNICO: 'default',

@@ -105,6 +105,20 @@ describe('AdministracionService logo storage', () => {
 });
 
 describe('AdministracionService establishment assignment safety', () => {
+  it('does not add a global SaaS identity to an operational consultant', async () => {
+    const prisma = {
+      organizacionMiembro: { findFirst: jest.fn().mockResolvedValue({ id: 'admin-member', rol: 'OWNER' }) },
+      organizacionEmpresa: { findFirst: jest.fn().mockResolvedValue({ id: 'relation-1', empresaId: 'company-1' }) },
+      usuario: { findUnique: jest.fn().mockResolvedValue({ id: 'global-admin', rol: Rol.ADMIN_SAAS, empresaId: null }) },
+    };
+    const service = new AdministracionService(prisma as never);
+
+    await expect(service.addMember('org-1', 'relation-1', 'admin-1', {
+      email: 'global@example.com',
+      rol: 'OWNER',
+    } as never)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
   it('does not overwrite an existing administrative access with a technician assignment', async () => {
     const tx = {
       accesoEmpresa: {
