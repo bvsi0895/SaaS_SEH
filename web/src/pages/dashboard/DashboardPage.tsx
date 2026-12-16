@@ -45,7 +45,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import EstablishmentSelector from '../../components/common/EstablishmentSelector';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import { saasApi } from '../../api/saas';
-import type { SaasSubscriptionState } from '../../api/saas';
+import type { SaasSubscriptionState, SaasSubscriptionStatus } from '../../api/saas';
 
 interface KPICardProps {
   title: string;
@@ -150,6 +150,13 @@ function remainingTrialDays(value: string | null) {
   return Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / 86_400_000));
 }
 
+function subscriptionExpirationDate(subscription: SaasSubscriptionStatus) {
+  // The effective state is calculated from the persisted subscription and can
+  // be VENCIDA while the persisted state is still TRIAL. Keep using the trial
+  // field in that case so the dashboard does not lose the real expiry date.
+  return subscription.estado === 'TRIAL' ? subscription.pruebaFinalizaEn : subscription.finPeriodo;
+}
+
 export default function DashboardPage() {
   const { user, activeContextId } = useAuth();
   const { showError } = useSnackbar();
@@ -251,7 +258,7 @@ export default function DashboardPage() {
             />
           </Box>
           <Typography sx={{ mt: 2 }}>
-            Vencimiento: <strong>{formatSubscriptionDate(subscriptionQuery.data.estadoEfectivo === 'TRIAL' ? subscriptionQuery.data.pruebaFinalizaEn : subscriptionQuery.data.finPeriodo)}</strong>
+            Vencimiento: <strong>{formatSubscriptionDate(subscriptionExpirationDate(subscriptionQuery.data))}</strong>
           </Typography>
           {subscriptionQuery.data.estadoEfectivo === 'TRIAL' && subscriptionQuery.data.pruebaFinalizaEn && <Typography variant="body2" color="text.secondary">
             Quedan {remainingTrialDays(subscriptionQuery.data.pruebaFinalizaEn)} días de prueba.
