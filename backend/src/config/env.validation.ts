@@ -10,6 +10,18 @@ function positiveInteger(config: Record<string, unknown>, key: string, fallback:
   return value;
 }
 
+function validateNotificationConfig(config: Record<string, unknown>) {
+  const enabled = config.SAAS_EXPIRY_NOTIFICATIONS_ENABLED;
+  if (enabled !== undefined && enabled !== 'true' && enabled !== 'false') {
+    throw new Error('SAAS_EXPIRY_NOTIFICATIONS_ENABLED debe ser true o false');
+  }
+  const raw = String(config.SAAS_EXPIRY_NOTIFICATION_DAYS || '7,3,1');
+  const values = raw.split(',').map((value) => Number(value.trim()));
+  if (!values.length || values.some((value) => !Number.isInteger(value) || value < 0 || value > 365)) {
+    throw new Error('SAAS_EXPIRY_NOTIFICATION_DAYS debe contener días enteros entre 0 y 365');
+  }
+}
+
 /** Valida nombres y formas, nunca imprime valores de secretos. */
 export function validateEnvironment(config: Record<string, unknown>) {
   const nodeEnv = String(config.NODE_ENV || 'development');
@@ -38,6 +50,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
   positiveInteger(config, 'SAAS_TRIAL_DAYS', 15);
   positiveInteger(config, 'RATE_LIMIT_TTL', 60);
   positiveInteger(config, 'RATE_LIMIT_MAX', 100);
+  validateNotificationConfig(config);
   const trustProxyHops = Number(config.TRUST_PROXY_HOPS ?? (nodeEnv === 'production' ? 2 : 0));
   if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5) {
     throw new Error('TRUST_PROXY_HOPS debe ser un entero entre 0 y 5');

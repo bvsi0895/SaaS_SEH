@@ -39,6 +39,23 @@ export class ActivateSubscriptionDto {
   motivo?: string;
 }
 
+export class RenewSubscriptionDto {
+  @ApiPropertyOptional({ description: 'Plan UUID; conserva el actual si se omite' })
+  @IsOptional()
+  @IsUUID()
+  planId?: string;
+
+  @ApiPropertyOptional({ description: 'Nueva fecha de vencimiento, obligatoriamente futura' })
+  @IsDateString()
+  finPeriodo!: string;
+
+  @ApiPropertyOptional({ maxLength: 500, description: 'Motivo de la renovación comercial' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  motivo?: string;
+}
+
 export class SubscriptionReasonDto {
   @ApiPropertyOptional({ maxLength: 500 })
   @IsOptional()

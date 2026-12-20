@@ -5,12 +5,14 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { SaasAdminGuard } from './saas-admin.guard';
 import { SaasCommercialService } from './saas-commercial.service';
 import { SaasAdminController, SaasController } from './saas.controller';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { SaasExpiryNotificationService } from './saas-expiry-notification.service';
 
 @Global()
 @Module({
-  imports: [PrismaModule, TenancyModule],
+  imports: [PrismaModule, TenancyModule, NotificationsModule],
   controllers: [SaasController, SaasAdminController],
-  providers: [SaasCommercialService, SaasAdminGuard, JwtAuthGuard],
+  providers: [SaasCommercialService, SaasExpiryNotificationService, SaasAdminGuard, JwtAuthGuard],
   exports: [SaasCommercialService, SaasAdminGuard, JwtAuthGuard],
 })
 export class SaasModule {}

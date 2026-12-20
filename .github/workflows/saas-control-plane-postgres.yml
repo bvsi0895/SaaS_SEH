@@ -12,6 +12,7 @@ on:
       - 'backend/integration/saas-control-plane-postgres.integration.ts'
       - 'backend/integration/public-registration-postgres.integration.ts'
       - 'backend/integration/public-registration-http.integration.ts'
+      - 'backend/integration/saas-commercial-renewal-postgres.integration.ts'
       - '.github/workflows/saas-control-plane-postgres.yml'
       - 'pnpm-lock.yaml'
 
@@ -68,4 +69,9 @@ jobs:
           RATE_LIMIT_TTL: 60
           RATE_LIMIT_MAX: 2
           TRUST_PROXY_HOPS: 2
+      - name: Run SaaS commercial renewal integration
+        run: pnpm --filter seh-backend exec ts-node --transpile-only integration/saas-commercial-renewal-postgres.integration.ts
+        env:
+          DATABASE_URL: postgresql://seh_saas:seh_saas_password@localhost:5435/seh_saas_test?schema=public
+          NODE_ENV: test
 

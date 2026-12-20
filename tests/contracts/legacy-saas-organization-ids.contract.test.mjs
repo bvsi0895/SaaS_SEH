@@ -14,7 +14,8 @@ test('los endpoints comerciales aceptan IDs UUID y legacy, pero no relajan otros
 
   assert.match(schema, /model Organizacion \{[\s\S]*?id\s+String\s+@id/);
   assert.match(migration, /preservan toda la historia/i);
-  assert.equal((controller.match(/@Param\('id', ParseOrganizationIdPipe\)/g) || []).length, 6);
+  assert.equal((controller.match(/@Param\('id', ParseOrganizationIdPipe\)/g) || []).length, 7);
+  assert.match(controller, /organizaciones\/:id\/renovar[\s\S]*?@Param\('id', ParseOrganizationIdPipe\)/);
   assert.match(pipe, /\^\[A-Za-z0-9\]\[A-Za-z0-9_-\]\{0,254\}\$/);
   assert.match(pipe, /BadRequestException/);
   assert.doesNotMatch(controller, /@Param\('id', ParseUUIDPipe\)/);

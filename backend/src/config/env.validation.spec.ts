@@ -23,5 +23,7 @@ describe('validateEnvironment', () => {
     expect(() => validateEnvironment({ SMTP_PORT: '70000' })).toThrow(/SMTP_PORT/);
     expect(() => validateEnvironment({ SMTP_USER: 'mailer', SMTP_PASSWORD: '' })).toThrow(/SMTP_USER/);
     expect(() => validateEnvironment({ SAAS_TRIAL_DAYS: '0' })).toThrow(/SAAS_TRIAL_DAYS/);
+    expect(() => validateEnvironment({ SAAS_EXPIRY_NOTIFICATION_DAYS: '7,invalid' })).toThrow(/SAAS_EXPIRY_NOTIFICATION_DAYS/);
+    expect(() => validateEnvironment({ SAAS_EXPIRY_NOTIFICATIONS_ENABLED: 'yes' })).toThrow(/SAAS_EXPIRY_NOTIFICATIONS_ENABLED/);
   });
 });

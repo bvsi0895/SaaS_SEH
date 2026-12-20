@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ScheduleModule } from '@nestjs/schedule';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
@@ -33,6 +34,7 @@ import { validateEnvironment } from './config/env.validation';
       ttl: parseInt(process.env.RATE_LIMIT_TTL || '60', 10) * 1000,
       limit: parseInt(process.env.RATE_LIMIT_MAX || '100', 10),
     }]),
+    ScheduleModule.forRoot(),
 
     // Módulos de la aplicación
     PrismaModule,
