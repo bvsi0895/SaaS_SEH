@@ -104,6 +104,8 @@ describe('SaasCommercialService', () => {
     await service.renew('org-a', 'admin-1', active.finPeriodo, undefined, 'Reintento de renovación');
     expect(tx.suscripcionSaaS.findUnique).toHaveBeenCalledWith({ where: { organizacionId: 'org-a' }, include: { plan: true } });
     expect(tx.auditoriaSuscripcionSaaS.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ evento: EventoSuscripcionSaaS.OPERACION_IDEMPOTENTE }) }));
+  });
+
   it('devuelve 409 y no invalida la sesión del último administrador', async () => {
     const tx = {
       $executeRaw: jest.fn().mockResolvedValue(0),
