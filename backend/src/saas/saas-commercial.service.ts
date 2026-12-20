@@ -5,6 +5,7 @@ import {
   EstadoSuscripcionSaaS,
   EventoSuscripcionSaaS,
   Prisma,
+  Rol,
 } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -89,6 +90,45 @@ export class SaasCommercialService {
       throw new ForbiddenException('La cuenta comercial no habilita operaciones; regularice la suscripción');
     }
     return this.toStatus(subscription);
+  }
+
+  async revokeAdministrator(usuarioId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      // Todas las revocaciones comparten este lock transaccional. Así, dos
+      // solicitudes concurrentes no pueden observar el mismo último admin.
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended('saas-admin-revocations', 0))`);
+
+      const administrator = await tx.administradorSaaS.findFirst({
+        where: {
+          usuarioId,
+          activo: true,
+          usuario: { activo: true, empresaId: null, rol: Rol.ADMIN_SAAS },
+        },
+        select: { id: true, usuarioId: true },
+      });
+      if (!administrator) throw new NotFoundException('Administrador SaaS no encontrado o ya revocado');
+
+      const activeAdministrators = await tx.administradorSaaS.count({
+        where: {
+          activo: true,
+          usuario: { activo: true, empresaId: null, rol: Rol.ADMIN_SAAS },
+        },
+      });
+      if (activeAdministrators <= 1) {
+        throw new ConflictException('No se puede revocar el último Administrador SaaS activo');
+      }
+
+      await tx.administradorSaaS.update({
+        where: { id: administrator.id },
+        data: { activo: false },
+      });
+      await tx.usuario.update({
+        where: { id: usuarioId },
+        data: { tokenVersion: { increment: 1 }, refreshToken: null },
+      });
+
+      return { usuarioId: administrator.usuarioId, activo: false };
+    });
   }
 
   async getOrganizationStatus(organizacionId: string) {

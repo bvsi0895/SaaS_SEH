@@ -14,7 +14,16 @@ async function prepareSession(page: Page) {
     localStorage.setItem('accessToken', 'e2e-token');
     localStorage.setItem('refreshToken', 'e2e-refresh');
   });
-  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { id: 'saas-admin-37', email: 'central@seh.local', nombre: 'Admin', apellido: 'SaaS', rol: 'TECNICO', activo: true, empresaId: 'company-central' } }));
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { id: 'saas-admin-37', email: 'central@seh.local', nombre: 'Admin', apellido: 'SaaS', rol: 'ADMIN_SAAS', activo: true, empresaId: null } }));
+  await page.route('**/api/auth/contextos', (route) => route.fulfill({ json: [] }));
+}
+
+async function prepareOperatorSession(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('accessToken', 'e2e-token');
+    localStorage.setItem('refreshToken', 'e2e-refresh');
+  });
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { id: 'operator-37', email: 'operador@seh.local', nombre: 'Operador', apellido: 'E2E', rol: 'TECNICO', activo: true, empresaId: 'company-a' } }));
   await page.route('**/api/auth/contextos', (route) => route.fulfill({ json: [] }));
 }
 
@@ -43,10 +52,10 @@ test('AdministradorSaaS ve datos reales, detalle y confirma una suspensión con 
 });
 
 test('un usuario operativo recibe una pantalla de acceso denegado', async ({ page }) => {
-  await prepareSession(page);
-  await page.route('**/api/saas/admin/planes', (route) => route.fulfill({ status: 403, json: { message: 'Se requiere una autorización de administrador SaaS' } }));
+  await prepareOperatorSession(page);
   await page.goto('/saas-admin');
-  await expect(page.getByText('Acceso denegado. Se requiere una autorización activa de Administrador SaaS.')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Administración SaaS' })).toHaveCount(0);
   await expect(page.getByText('Consultora Centro')).not.toBeVisible();
 });
 
@@ -80,7 +89,7 @@ test('limpia el caché al cambiar de superadministrador a usuario operativo en l
   });
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: currentSession === 'operator'
     ? { id: 'operator-37', email: 'operador@seh.local', nombre: 'Operador', apellido: 'E2E', rol: 'TECNICO', activo: true, empresaId: 'company-a' }
-    : { id: 'saas-admin-37', email: 'central@seh.local', nombre: 'Admin', apellido: 'SaaS', rol: 'TECNICO', activo: true, empresaId: 'company-central' } }));
+    : { id: 'saas-admin-37', email: 'central@seh.local', nombre: 'Admin', apellido: 'SaaS', rol: 'ADMIN_SAAS', activo: true, empresaId: null } }));
   await page.route('**/api/auth/contextos', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 200, json: {} }));
   await page.route('**/api/auth/login', async (route) => {
@@ -96,14 +105,14 @@ test('limpia el caché al cambiar de superadministrador a usuario operativo en l
   await page.goto('/saas-admin');
   await expect(page.getByText('Consultora Centro').first()).toBeVisible();
   await page.goto('/');
-  await page.getByRole('button', { name: 'Abrir menú de usuario' }).click();
-  await page.getByRole('menuitem', { name: 'Cerrar Sesion' }).click();
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel('Correo electronico').fill('operador@seh.local');
   await page.getByLabel('Contraseña').fill('not-used-in-mock');
   await page.getByRole('button', { name: 'Ingresar' }).click();
   await page.goto('/saas-admin');
-  await expect(page.getByText('Acceso denegado. Se requiere una autorización activa de Administrador SaaS.')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Administración SaaS' })).toHaveCount(0);
   await expect(page.getByText('Consultora Centro')).not.toBeVisible();
 });
 

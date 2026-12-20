@@ -3,7 +3,10 @@ import { JwtStrategy, JwtPayload } from './jwt.strategy';
 
 describe('JwtStrategy tokenVersion', () => {
   const configService = { get: jest.fn().mockReturnValue('test-secret') };
-  const prisma = { usuario: { findUnique: jest.fn() } };
+  const prisma = {
+    usuario: { findUnique: jest.fn() },
+    administradorSaaS: { findFirst: jest.fn() },
+  };
   let strategy: JwtStrategy;
 
   beforeEach(() => {
@@ -24,6 +27,7 @@ describe('JwtStrategy tokenVersion', () => {
   it('accepts a token whose version matches the current user', async () => {
     prisma.usuario.findUnique.mockResolvedValue({
       id: 'user-1',
+      empresaId: 'company-1',
       tokenVersion: 3,
       activo: true,
       empresa: { id: 'company-1', nombre: 'Empresa', activa: true },
@@ -37,6 +41,7 @@ describe('JwtStrategy tokenVersion', () => {
   it('rejects a token from a previous password/session version', async () => {
     prisma.usuario.findUnique.mockResolvedValue({
       id: 'user-1',
+      empresaId: 'company-1',
       tokenVersion: 4,
       activo: true,
       empresa: { id: 'company-1', nombre: 'Empresa', activa: true },

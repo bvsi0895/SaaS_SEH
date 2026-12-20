@@ -328,6 +328,9 @@ export class UsuariosService {
     organizacionId?: string,
     organizacionEmpresaId?: string,
   ) {
+    if (createUsuarioDto.rol === Rol.ADMIN_SAAS) {
+      throw new ForbiddenException('Los Administradores SaaS sólo se aprovisionan mediante el CLI del servidor');
+    }
     // Verificar que el email no existe
     const existingUser = await this.findByEmail(createUsuarioDto.email);
     if (existingUser) {
@@ -419,6 +422,10 @@ export class UsuariosService {
    */
   async update(id: string, updateUsuarioDto: UpdateUsuarioDto, empresaId?: string, organizacionId?: string, organizacionEmpresaId?: string) {
     const { rol, activo, nombre, apellido } = updateUsuarioDto;
+
+    if (rol === Rol.ADMIN_SAAS) {
+      throw new ForbiddenException('Los Administradores SaaS sólo se aprovisionan mediante el CLI del servidor');
+    }
 
     if (organizacionId && organizacionEmpresaId) {
       if (nombre !== undefined || apellido !== undefined) {
