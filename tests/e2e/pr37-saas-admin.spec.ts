@@ -40,11 +40,15 @@ test('AdministradorSaaS ve datos reales, detalle y confirma una suspensión con 
   });
 
   await page.goto('/saas-admin');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await expect(page.getByRole('heading', { name: 'Administración SaaS' })).toBeVisible();
   await expect(page.getByText('Consultora Centro').first()).toBeVisible();
   await expect(page.getByText('8 usuarios · 2 empresas · Profesional')).toBeVisible();
   await page.getByRole('button', { name: 'Ver detalle' }).click();
   await expect(page.getByText('Uso contratado')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Iniciar demo' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cambiar plan' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Renovar' })).toBeVisible();
   await page.getByRole('button', { name: 'Suspender' }).click();
   await page.getByLabel('Motivo').fill('Mora documentada por el área comercial');
   await page.getByRole('button', { name: 'Confirmar' }).click();
@@ -132,9 +136,28 @@ test('muestra días restantes y envía una renovación con motivo', async ({ pag
   await page.getByRole('button', { name: 'Ver detalle' }).click();
   await expect(page.getByText('Días restantes')).toBeVisible();
   await expect(page.getByText('30')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Iniciar demo' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Renovar' }).click();
+  await expect(page.getByRole('heading', { name: 'Renovar suscripción' })).toBeVisible();
+  await expect(page.getByTestId('commercial-plan-select')).toHaveClass(/Mui-disabled/);
+  await expect(page.getByText('Vencimiento vigente: 1 ene 2027')).toBeVisible();
   await page.getByLabel('Nuevo vencimiento').fill('2027-02-01');
   await page.getByLabel('Motivo').fill('Renovación anual aprobada');
   await page.getByRole('button', { name: 'Confirmar' }).click();
   await expect.poll(() => renewalBody).toMatchObject({ finPeriodo: '2027-02-01', motivo: 'Renovación anual aprobada' });
+});
+
+test('expone sólo las operaciones válidas para una suscripción suspendida', async ({ page }) => {
+  await prepareSession(page);
+  const suspended = { ...organization, suscripcion: { ...organization.suscripcion, estado: 'SUSPENDIDA', estadoEfectivo: 'SUSPENDIDA' } };
+  await page.route('**/api/saas/admin/planes', (route) => route.fulfill({ json: [plan] }));
+  await page.route('**/api/saas/admin/organizaciones', (route) => route.fulfill({ json: [suspended] }));
+  await page.route('**/api/saas/admin/organizaciones/org-37', (route) => route.fulfill({ json: suspended.suscripcion }));
+
+  await page.goto('/saas-admin');
+  await page.getByRole('button', { name: 'Ver detalle' }).click();
+  await expect(page.getByRole('button', { name: 'Reactivar suscripción' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Suspender' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Renovar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cancelar' })).toBeVisible();
 });

@@ -7,6 +7,7 @@ import { SaasCommercialService } from './saas-commercial.service';
 import { SaasAdminGuard } from './saas-admin.guard';
 import { ActivateSubscriptionDto, RenewSubscriptionDto, StartTrialDto, SubscriptionReasonDto } from './dto';
 import { ParseOrganizationIdPipe } from './organization-id.pipe';
+import { parseCommercialDate } from './commercial-date';
 
 @ApiTags('saas-control-plane')
 @ApiBearerAuth()
@@ -53,12 +54,12 @@ export class SaasAdminController {
 
   @Post('organizaciones/:id/activar')
   activate(@Param('id', ParseOrganizationIdPipe) id: string, @CurrentUser('id') actorId: string, @Body() dto: ActivateSubscriptionDto) {
-    return this.commercial.activate(id, actorId, dto.planId, dto.finPeriodo ? new Date(dto.finPeriodo) : undefined, dto.motivo);
+    return this.commercial.activate(id, actorId, dto.planId, parseCommercialDate(dto.finPeriodo), dto.motivo);
   }
 
   @Post('organizaciones/:id/renovar')
   renew(@Param('id', ParseOrganizationIdPipe) id: string, @CurrentUser('id') actorId: string, @Body() dto: RenewSubscriptionDto) {
-    return this.commercial.renew(id, actorId, new Date(dto.finPeriodo), dto.planId, dto.motivo);
+    return this.commercial.renew(id, actorId, parseCommercialDate(dto.finPeriodo)!, dto.planId, dto.motivo);
   }
 
   @Post('organizaciones/:id/suspender')
