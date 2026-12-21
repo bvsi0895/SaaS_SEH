@@ -9,6 +9,7 @@ import {
 } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { commercialDateCompare, commercialDaysRemaining, normalizeCommercialDate, sameCommercialDate } from './commercial-date';
 
 const DEFAULT_TRIAL_DAYS = 15;
 type TransactionClient = Prisma.TransactionClient;
@@ -68,7 +69,7 @@ export class SaasCommercialService {
       inicio: subscription.inicio,
       finPeriodo: subscription.finPeriodo,
       pruebaFinalizaEn: subscription.pruebaFinalizaEn,
-      diasRestantes: expiry ? Math.max(0, Math.ceil((expiry.getTime() - Date.now()) / (24 * 60 * 60 * 1000))) : null,
+      diasRestantes: commercialDaysRemaining(expiry),
       motivo: subscription.motivo,
       plan: subscription.plan,
     };
@@ -236,7 +237,8 @@ export class SaasCommercialService {
   }
 
   async renew(organizacionId: string, actorUsuarioId: string, finPeriodo: Date, planId?: string, motivo?: string) {
-    if (!(finPeriodo instanceof Date) || Number.isNaN(finPeriodo.getTime()) || finPeriodo.getTime() <= Date.now()) {
+    const normalizedFinPeriodo = normalizeCommercialDate(finPeriodo);
+    if (!normalizedFinPeriodo || normalizedFinPeriodo.getTime() <= Date.now()) {
       throw new BadRequestException('La fecha de renovación debe ser futura');
     }
     return this.prisma.$transaction(async (tx) => {
@@ -246,16 +248,16 @@ export class SaasCommercialService {
       if (current.estado === EstadoSuscripcionSaaS.CANCELADA) throw new ConflictException('Una suscripción cancelada debe activarse antes de renovarse');
       if (current.estado === EstadoSuscripcionSaaS.TRIAL) throw new ConflictException('La demo debe convertirse en cliente activo antes de renovarse');
       const plan = await this.findPlan(tx, planId || current.planId);
-      if (current.estado === EstadoSuscripcionSaaS.ACTIVA && current.finPeriodo && finPeriodo.getTime() < current.finPeriodo.getTime()) {
+      if (current.estado === EstadoSuscripcionSaaS.ACTIVA && current.finPeriodo && commercialDateCompare(normalizedFinPeriodo, current.finPeriodo) < 0) {
         throw new ConflictException('La nueva fecha no puede acortar el período vigente');
       }
-      if (current.estado === EstadoSuscripcionSaaS.ACTIVA && current.finPeriodo?.getTime() === finPeriodo.getTime() && current.planId === plan.id) {
+      if (current.estado === EstadoSuscripcionSaaS.ACTIVA && sameCommercialDate(current.finPeriodo, normalizedFinPeriodo) && current.planId === plan.id) {
         await this.audit(tx, current, EventoSuscripcionSaaS.OPERACION_IDEMPOTENTE, actorUsuarioId, { estadoNuevo: EstadoSuscripcionSaaS.ACTIVA, planNuevoId: plan.id, motivo: motivo || 'Renovación ya aplicada' });
         return this.toStatus({ ...current, plan });
       }
       const subscription = await tx.suscripcionSaaS.update({
         where: { organizacionId },
-        data: { estado: EstadoSuscripcionSaaS.ACTIVA, planId: plan.id, finPeriodo, suspendidaEn: null, canceladaEn: null, motivo: motivo || null },
+        data: { estado: EstadoSuscripcionSaaS.ACTIVA, planId: plan.id, finPeriodo: normalizedFinPeriodo, suspendidaEn: null, canceladaEn: null, motivo: motivo || null },
         include: { plan: true },
       });
       await this.audit(tx, current, EventoSuscripcionSaaS.RENOVADA, actorUsuarioId, { estadoNuevo: EstadoSuscripcionSaaS.ACTIVA, planNuevoId: plan.id, motivo });
@@ -287,10 +289,11 @@ export class SaasCommercialService {
         throw new ConflictException(`Transición comercial no permitida: ${current.estado} → ${state}`);
       }
       const plan = await this.findPlan(tx, planId || current.planId);
-      if (state === EstadoSuscripcionSaaS.ACTIVA && finPeriodo && finPeriodo.getTime() <= Date.now()) {
+      const normalizedFinPeriodo = normalizeCommercialDate(finPeriodo);
+      if (state === EstadoSuscripcionSaaS.ACTIVA && normalizedFinPeriodo && normalizedFinPeriodo.getTime() <= Date.now()) {
         throw new BadRequestException('La fecha de vencimiento debe ser futura');
       }
-      if (current.estado === state && current.planId === plan.id && (state !== EstadoSuscripcionSaaS.ACTIVA || current.finPeriodo?.getTime() === finPeriodo?.getTime())) {
+      if (current.estado === state && current.planId === plan.id && (state !== EstadoSuscripcionSaaS.ACTIVA || sameCommercialDate(current.finPeriodo, normalizedFinPeriodo))) {
         await this.audit(tx, current, EventoSuscripcionSaaS.OPERACION_IDEMPOTENTE, actorUsuarioId, { estadoNuevo: state, planNuevoId: plan.id, motivo: motivo || 'Operación ya aplicada' });
         return this.toStatus(current);
       }
@@ -299,7 +302,7 @@ export class SaasCommercialService {
         data: {
           estado: state,
           planId: plan.id,
-          finPeriodo: state === EstadoSuscripcionSaaS.ACTIVA ? finPeriodo ?? null : current.finPeriodo,
+          finPeriodo: state === EstadoSuscripcionSaaS.ACTIVA ? normalizedFinPeriodo ?? null : current.finPeriodo,
           suspendidaEn: state === EstadoSuscripcionSaaS.SUSPENDIDA ? new Date() : null,
           canceladaEn: state === EstadoSuscripcionSaaS.CANCELADA ? new Date() : null,
           motivo: motivo || null,

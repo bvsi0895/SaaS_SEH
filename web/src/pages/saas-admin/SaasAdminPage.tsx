@@ -19,6 +19,7 @@ import { useSnackbar } from '../../contexts/SnackbarContext';
 import { saasApi, isSaasForbidden, isSaasNotFound, saasErrorMessage, type SaasAuditEntry, type SaasOrganization, type SaasPlan, type SaasSubscriptionState, type SaasSubscriptionStatus } from '../../api/saas';
 import { queryKeys } from '../../queryKeys';
 import { useAuth } from '../../contexts/AuthContext';
+import { compareCommercialDates, formatAdministrativeTimestamp, formatCommercialDate, isCommercialDateTodayOrFuture } from '../../utils/commercialDates';
 
 const PAGE_SIZE = 8;
 const stateLabels: Record<SaasSubscriptionState, string> = {
@@ -27,7 +28,7 @@ const stateLabels: Record<SaasSubscriptionState, string> = {
 const stateColors: Record<SaasSubscriptionState, 'info' | 'success' | 'warning' | 'error' | 'default'> = {
   TRIAL: 'info', ACTIVA: 'success', SUSPENDIDA: 'warning', VENCIDA: 'error', CANCELADA: 'default',
 };
-const formatDate = (value: string | null | undefined) => value ? new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium' }).format(new Date(value)) : 'Sin fecha';
+const formatDate = (value: string | null | undefined) => formatCommercialDate(value);
 const expiry = (organization: SaasOrganization) => {
   const subscription = organization.suscripcion;
   if (!subscription) return null;
@@ -35,6 +36,20 @@ const expiry = (organization: SaasOrganization) => {
 };
 
 type Operation = 'trial' | 'activate' | 'renew' | 'suspend' | 'cancel';
+
+function activationLabel(state: SaasSubscriptionState) {
+  if (state === 'ACTIVA') return 'Cambiar plan';
+  if (state === 'SUSPENDIDA' || state === 'CANCELADA') return 'Reactivar suscripción';
+  return 'Activar suscripción';
+}
+
+function operationTitle(operation: Operation, state?: SaasSubscriptionState) {
+  if (operation === 'trial') return 'Iniciar demo';
+  if (operation === 'activate') return state ? activationLabel(state) : 'Activar suscripción';
+  if (operation === 'renew') return 'Renovar suscripción';
+  if (operation === 'suspend') return 'Suspender suscripción';
+  return 'Cancelar suscripción';
+}
 
 function MetricCard({ label, value, color, icon }: { label: string; value: number; color: string; icon: React.ReactNode }) {
   return <Card sx={{ height: '100%', borderTop: `4px solid ${color}` }}><CardContent><Stack direction="row" justifyContent="space-between" alignItems="center"><Box><Typography variant="body2" color="text.secondary">{label}</Typography><Typography variant="h4" sx={{ mt: 0.5, fontWeight: 700 }}>{value}</Typography></Box><Box sx={{ color, display: 'flex' }}>{icon}</Box></Stack></CardContent></Card>;
@@ -79,8 +94,8 @@ function OrganizationDetailDialog({
             {[
               ['Estado', stateLabels[subscription.estadoEfectivo]],
               ['Plan', subscription.plan.nombre],
-              ['Inicio', formatDate(subscription.inicio)],
-              ['Vencimiento', formatDate(subscription.estado === 'TRIAL' ? subscription.pruebaFinalizaEn : subscription.finPeriodo)],
+              ['Inicio', formatAdministrativeTimestamp(subscription.inicio)],
+              ['Vencimiento', formatCommercialDate(subscription.estado === 'TRIAL' ? subscription.pruebaFinalizaEn : subscription.finPeriodo)],
               ['Días restantes', subscription.diasRestantes === null ? 'Sin fecha' : String(subscription.diasRestantes)],
             ].map(([label, value]) => <Grid item xs={6} md={3} key={label}>
               <Typography variant="caption" color="text.secondary">{label}</Typography>
@@ -101,20 +116,23 @@ function OrganizationDetailDialog({
           </Stack>
           <Typography variant="caption" color="text.secondary">Los consumos y límites provienen de los endpoints administrativos; no se estiman desde el frontend.</Typography>
         </>}
-        {(subscription || noSubscription) && <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-          <Button startIcon={<PlayCircleIcon />} variant="contained" onClick={() => onOperation('trial')}>Iniciar demo</Button>
+        {(subscription || noSubscription) && <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} flexWrap="wrap">
+          {!subscription && <Button startIcon={<PlayCircleIcon />} variant="contained" onClick={() => onOperation('trial')}>Iniciar demo</Button>}
           {subscription && <>
-            <Button startIcon={<CheckCircleIcon />} variant="outlined" onClick={() => onOperation('activate')}>Activar / cambiar plan</Button>
-            {subscription.estadoEfectivo !== 'TRIAL' && <Button startIcon={<AutorenewIcon />} variant="outlined" onClick={() => onOperation('renew')}>Renovar</Button>}
-            <Button startIcon={<PauseCircleIcon />} color="warning" variant="outlined" onClick={() => onOperation('suspend')}>Suspender</Button>
-            <Button startIcon={<WarningIcon />} color="error" variant="outlined" onClick={() => onOperation('cancel')}>Cancelar</Button>
+            {subscription.estado !== 'ACTIVA' ? <Button startIcon={<CheckCircleIcon />} variant="outlined" onClick={() => onOperation('activate')}>{activationLabel(subscription.estado)}</Button> : null}
+            {subscription.estado === 'ACTIVA' && <>
+              <Button startIcon={<CheckCircleIcon />} variant="outlined" onClick={() => onOperation('activate')}>Cambiar plan</Button>
+              <Button startIcon={<AutorenewIcon />} variant="outlined" onClick={() => onOperation('renew')}>Renovar</Button>
+            </>}
+            {(subscription.estado === 'TRIAL' || subscription.estado === 'ACTIVA') && <Button startIcon={<PauseCircleIcon />} color="warning" variant="outlined" onClick={() => onOperation('suspend')}>Suspender</Button>}
+            {(subscription.estado === 'TRIAL' || subscription.estado === 'ACTIVA' || subscription.estado === 'SUSPENDIDA') && <Button startIcon={<WarningIcon />} color="error" variant="outlined" onClick={() => onOperation('cancel')}>Cancelar</Button>}
           </>}
         </Stack>}
       </Stack>}
       {tab === 1 && <Stack spacing={1}>
         {audit.isPending ? <LinearProgress /> : audit.data?.length ? audit.data.map((entry) => <Card variant="outlined" key={entry.id} sx={{ boxShadow: 'none' }}>
           <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-            <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}><Typography fontWeight={600}>{entry.evento}</Typography><Typography variant="caption" color="text.secondary">{formatDate(entry.creadoEn)}</Typography></Stack>
+            <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}><Typography fontWeight={600}>{entry.evento}</Typography><Typography variant="caption" color="text.secondary">{formatAdministrativeTimestamp(entry.creadoEn)}</Typography></Stack>
             <Typography variant="body2">{entry.motivo || 'Sin motivo informado'}</Typography>
           </CardContent>
         </Card>) : <Typography color="text.secondary">No hay movimientos registrados.</Typography>}
@@ -172,8 +190,8 @@ export default function SaasAdminPage() {
   }, [organizations.data]);
   const upcoming = useMemo(() => (organizations.data || []).filter((item) => {
     const date = expiry(item);
-    return date && new Date(date).getTime() >= Date.now();
-  }).sort((a, b) => new Date(expiry(a)!).getTime() - new Date(expiry(b)!).getTime()).slice(0, 5), [organizations.data]);
+    return isCommercialDateTodayOrFuture(date);
+  }).sort((a, b) => compareCommercialDates(expiry(a)!, expiry(b)!)).slice(0, 5), [organizations.data]);
 
   const resetFilters = () => { setSearch(''); setStateFilter('TODOS'); setPlanFilter('TODOS'); setPage(0); };
   const openOperation = (next: Operation) => {
@@ -202,12 +220,12 @@ export default function SaasAdminPage() {
   if (organizations.isPending) return <LoadingScreen message="Cargando consultoras..." />;
   if (organizations.isError) return isSaasForbidden(organizations.error) ? <AccessDenied /> : <Alert severity="error">{saasErrorMessage(organizations.error, 'No se pudo cargar el panel SaaS.')}</Alert>;
 
-  return <Box>
-    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'flex-start' }} spacing={1} sx={{ mb: 3 }}>
+  return <Box sx={{ maxWidth: 1600, mx: 'auto', px: { xs: 2, md: 4 }, py: { xs: 2, md: 3 }, width: '100%', minWidth: 0, overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'flex-start' }} spacing={1} sx={{ minWidth: 0 }}>
       <PageHeader title="Administración SaaS" subtitle="Control central de consultoras, planes y suscripciones" />
       <Button startIcon={<LogoutIcon />} variant="outlined" onClick={() => void handleLogout()}>Cerrar sesión</Button>
     </Stack>
-    <Grid container spacing={2} sx={{ mb: 3 }}>
+    <Grid container spacing={2} sx={{ width: '100%', minWidth: 0 }}>
       <Grid item xs={6} md={2}><MetricCard label="Consultoras" value={metrics.total} color="#1976d2" icon={<BusinessIcon />} /></Grid>
       <Grid item xs={6} md={2}><MetricCard label="En demo" value={metrics.trial} color="#0288d1" icon={<EventIcon />} /></Grid>
       <Grid item xs={6} md={2}><MetricCard label="Activas" value={metrics.active} color="#2e7d32" icon={<CheckCircleIcon />} /></Grid>
@@ -221,7 +239,7 @@ export default function SaasAdminPage() {
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }} justifyContent="space-between" sx={{ mb: 2 }}>
             <Typography variant="h6">Consultoras</Typography>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ width: { xs: '100%', md: 'auto' } }}>
-              <TextField value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder="Buscar por nombre" inputProps={{ 'aria-label': 'Buscar consultoras' }} InputProps={{ startAdornment: <SearchIcon fontSize="small" sx={{ mr: 1, color: 'text.secondary' }} /> }} />
+              <TextField value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder="Buscar por nombre" inputProps={{ 'aria-label': 'Buscar consultoras' }} InputProps={{ startAdornment: <SearchIcon fontSize="small" sx={{ mr: 1, color: 'text.secondary' }} /> }} sx={{ minWidth: 0, width: { xs: '100%', md: 240 } }} />
               <FormControl size="small" sx={{ minWidth: 145 }}><InputLabel>Estado</InputLabel><Select value={stateFilter} label="Estado" onChange={(event) => { setStateFilter(event.target.value as typeof stateFilter); setPage(0); }}><MenuItem value="TODOS">Todos</MenuItem>{Object.entries(stateLabels).map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}</Select></FormControl>
               <FormControl size="small" sx={{ minWidth: 145 }}><InputLabel>Plan</InputLabel><Select value={planFilter} label="Plan" onChange={(event) => { setPlanFilter(event.target.value); setPage(0); }}><MenuItem value="TODOS">Todos</MenuItem>{plans.data.map((plan) => <MenuItem key={plan.id} value={plan.id}>{plan.nombre}</MenuItem>)}</Select></FormControl>
               <Button onClick={resetFilters}>Limpiar</Button>
@@ -236,6 +254,6 @@ export default function SaasAdminPage() {
 
     {selected && <OrganizationDetailDialog selected={selected} tab={tab} onTabChange={setTab} detail={detail} audit={audit} onOperation={openOperation} onClose={() => setSelectedId(null)} />}
 
-    <Dialog open={!!operation} onClose={() => !mutation.isPending && setOperation(null)} fullWidth maxWidth="sm"><DialogTitle>Confirmar operación comercial</DialogTitle><DialogContent><Typography sx={{ mb: 2 }}>La operación se registrará en la auditoría de {selected?.nombre}. Confirmá el motivo antes de continuar.</Typography>{(operation === 'trial' || operation === 'activate' || operation === 'renew') && <><FormControl fullWidth sx={{ mb: 2 }}><InputLabel>Plan</InputLabel><Select value={planId} label="Plan" onChange={(event) => setPlanId(event.target.value)}>{plans.data.map((plan: SaasPlan) => <MenuItem key={plan.id} value={plan.id}>{plan.nombre} · {plan.maxUsuarios} usuarios · {plan.maxEmpresas} empresas</MenuItem>)}</Select></FormControl>{operation === 'trial' && <TextField fullWidth type="number" label="Días de demo" value={trialDays} onChange={(event) => setTrialDays(event.target.value)} inputProps={{ min: 1, max: 365 }} sx={{ mb: 2 }} />}{operation === 'activate' && <TextField fullWidth type="date" label="Fin del período (opcional)" value={finPeriodo} onChange={(event) => setFinPeriodo(event.target.value)} InputLabelProps={{ shrink: true }} sx={{ mb: 2 }} />}{operation === 'renew' && <TextField fullWidth required type="date" label="Nuevo vencimiento" value={finPeriodo} onChange={(event) => setFinPeriodo(event.target.value)} InputLabelProps={{ shrink: true }} sx={{ mb: 2 }} />}</>}<TextField fullWidth required multiline minRows={3} label="Motivo" value={reason} onChange={(event) => setReason(event.target.value)} helperText="Obligatorio para registrar la operación." /></DialogContent><DialogActions><Button onClick={() => setOperation(null)} disabled={mutation.isPending}>Volver</Button><Button variant="contained" color={operation === 'cancel' ? 'error' : 'primary'} onClick={() => mutation.mutate()} disabled={mutation.isPending || !reason.trim() || (operation === 'renew' && !finPeriodo)}>{mutation.isPending ? 'Procesando...' : 'Confirmar'}</Button></DialogActions></Dialog>
+    <Dialog open={!!operation} onClose={() => !mutation.isPending && setOperation(null)} fullWidth maxWidth="sm"><DialogTitle>{operation ? operationTitle(operation, selected?.suscripcion?.estado) : 'Operación comercial'}</DialogTitle><DialogContent><Typography sx={{ mb: 2 }}>La operación se registrará en la auditoría de {selected?.nombre}. Confirmá el motivo antes de continuar.</Typography>{(operation === 'trial' || operation === 'activate' || operation === 'renew') && <><FormControl fullWidth sx={{ mb: 2 }}><InputLabel>Plan</InputLabel><Select data-testid="commercial-plan-select" value={planId} label="Plan" disabled={operation === 'renew'} onChange={(event) => setPlanId(event.target.value)}>{plans.data.map((plan: SaasPlan) => <MenuItem key={plan.id} value={plan.id}>{plan.nombre} · {plan.maxUsuarios} usuarios · {plan.maxEmpresas} empresas</MenuItem>)}</Select></FormControl>{operation === 'renew' && selected?.suscripcion && <Alert severity="info" sx={{ mb: 2 }}>Vencimiento vigente: {formatCommercialDate(expiry(selected))}</Alert>}{operation === 'trial' && <TextField fullWidth type="number" label="Días de demo" value={trialDays} onChange={(event) => setTrialDays(event.target.value)} inputProps={{ min: 1, max: 365 }} sx={{ mb: 2 }} />}{operation === 'activate' && <TextField fullWidth type="date" label="Fin del período (opcional)" value={finPeriodo} onChange={(event) => setFinPeriodo(event.target.value)} InputLabelProps={{ shrink: true }} sx={{ mb: 2 }} />}{operation === 'renew' && <TextField fullWidth required type="date" label="Nuevo vencimiento" value={finPeriodo} onChange={(event) => setFinPeriodo(event.target.value)} InputLabelProps={{ shrink: true }} sx={{ mb: 2 }} />}</>}<TextField fullWidth required multiline minRows={3} label="Motivo" value={reason} onChange={(event) => setReason(event.target.value)} helperText="Obligatorio para registrar la operación." /></DialogContent><DialogActions><Button onClick={() => setOperation(null)} disabled={mutation.isPending}>Volver</Button><Button variant="contained" color={operation === 'cancel' ? 'error' : 'primary'} onClick={() => mutation.mutate()} disabled={mutation.isPending || !reason.trim() || (operation === 'renew' && !finPeriodo)}>{mutation.isPending ? 'Procesando...' : 'Confirmar'}</Button></DialogActions></Dialog>
   </Box>;
 }

@@ -64,6 +64,64 @@ describe('SaasCommercialService', () => {
     }));
   });
 
+  it('stores activation and renewal dates at the canonical UTC calendar date', async () => {
+    const initial = {
+      id: 'sub-1', organizacionId: 'org-a', estado: EstadoSuscripcionSaaS.TRIAL, planId: activePlan.id,
+      inicio: new Date('2027-01-01T12:00:00.000Z'), finPeriodo: null, pruebaFinalizaEn: new Date('2027-01-15T12:00:00.000Z'), motivo: null, plan: activePlan,
+    };
+    const activated = { ...initial, estado: EstadoSuscripcionSaaS.ACTIVA, finPeriodo: new Date('2027-01-31T12:00:00.000Z'), pruebaFinalizaEn: null };
+    const activateTx = {
+      suscripcionSaaS: { findUnique: jest.fn().mockResolvedValue(initial), update: jest.fn().mockResolvedValue(activated) },
+      planSaaS: { findFirst: jest.fn().mockResolvedValue(activePlan) },
+      auditoriaSuscripcionSaaS: { create: jest.fn() },
+    };
+    const activatePrisma = { $transaction: jest.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(activateTx)) };
+    const activateService = new SaasCommercialService(activatePrisma as never, config as never);
+
+    await activateService.activate('org-a', 'admin-1', undefined, new Date('2027-01-31T00:00:00.000Z'), 'Alta comercial');
+    expect(activateTx.suscripcionSaaS.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ finPeriodo: new Date('2027-01-31T12:00:00.000Z') }),
+    }));
+
+    const renewed = { ...activated, finPeriodo: new Date('2027-02-28T12:00:00.000Z') };
+    const renewTx = {
+      suscripcionSaaS: { findUnique: jest.fn().mockResolvedValue({ ...activated, finPeriodo: null }), update: jest.fn().mockResolvedValue(renewed) },
+      planSaaS: { findFirst: jest.fn().mockResolvedValue(activePlan) },
+      auditoriaSuscripcionSaaS: { create: jest.fn() },
+    };
+    const renewPrisma = { $transaction: jest.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(renewTx)) };
+    const renewService = new SaasCommercialService(renewPrisma as never, config as never);
+
+    await renewService.renew('org-a', 'admin-1', new Date('2027-02-28T00:00:00.000Z'), undefined, 'Renovación');
+    expect(renewTx.suscripcionSaaS.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ finPeriodo: new Date('2027-02-28T12:00:00.000Z') }),
+    }));
+  });
+
+  it('keeps demo duration and remaining days independent of the process timezone', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2027-01-01T09:00:00.000Z'));
+    try {
+      const end = new Date('2027-01-16T09:00:00.000Z');
+      const tx = {
+        planSaaS: { findFirst: jest.fn().mockResolvedValue({ ...activePlan, codigo: 'DEMO_15_DIAS' }) },
+        suscripcionSaaS: {
+          findUnique: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'sub-demo', organizacionId: 'org-demo', estado: EstadoSuscripcionSaaS.TRIAL, inicio: new Date('2027-01-01T09:00:00.000Z'), finPeriodo: null, pruebaFinalizaEn: end, motivo: null, plan: { ...activePlan, codigo: 'DEMO_15_DIAS' } }),
+          findUniqueOrThrow: jest.fn(),
+        },
+        auditoriaSuscripcionSaaS: { create: jest.fn() },
+      };
+      const prisma = { $transaction: jest.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(tx)) };
+      const service = new SaasCommercialService(prisma as never, config as never);
+
+      const status = await service.startTrial('org-demo', 'admin-1', undefined, 15);
+      expect(status.pruebaFinalizaEn).toEqual(end);
+      expect(status.diasRestantes).toBe(15);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('keeps trial changes and their audit entry in one transaction', async () => {
     const tx = {
       planSaaS: { findFirst: jest.fn().mockResolvedValue({ ...activePlan, codigo: 'DEMO_15_DIAS' }) },

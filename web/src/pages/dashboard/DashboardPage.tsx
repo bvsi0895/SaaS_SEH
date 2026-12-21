@@ -39,6 +39,7 @@ import {
 } from 'recharts';
 import { dashboardApi } from '../../api/dashboard';
 import { queryKeys } from '../../queryKeys';
+import { formatCommercialDate } from '../../utils/commercialDates';
 import { reportesApi } from '../../api/reportes';
 import PageHeader from '../../components/common/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
@@ -142,7 +143,7 @@ const subscriptionStateColors: Record<SaasSubscriptionState, 'info' | 'success' 
 
 function formatSubscriptionDate(value: string | null) {
   if (!value) return 'Sin fecha de vencimiento';
-  return new Intl.DateTimeFormat('es-AR', { dateStyle: 'long' }).format(new Date(value));
+  return formatCommercialDate(value, 'long');
 }
 
 function remainingTrialDays(value: string | null) {

@@ -40,15 +40,44 @@ test('AdministradorSaaS ve datos reales, detalle y confirma una suspensión con 
   });
 
   await page.goto('/saas-admin');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await expect(page.getByRole('heading', { name: 'Administración SaaS' })).toBeVisible();
   await expect(page.getByText('Consultora Centro').first()).toBeVisible();
   await expect(page.getByText('8 usuarios · 2 empresas · Profesional')).toBeVisible();
   await page.getByRole('button', { name: 'Ver detalle' }).click();
   await expect(page.getByText('Uso contratado')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Iniciar demo' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cambiar plan' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Renovar' })).toBeVisible();
   await page.getByRole('button', { name: 'Suspender' }).click();
   await page.getByLabel('Motivo').fill('Mora documentada por el área comercial');
   await page.getByRole('button', { name: 'Confirmar' }).click();
   await expect.poll(() => suspensionBody?.motivo).toBe('Mora documentada por el área comercial');
+});
+
+test('presenta inicio y auditoría correctamente al cruzar medianoche argentina', async ({ page }) => {
+  await prepareSession(page);
+  const nearMidnight = {
+    ...organization,
+    suscripcion: {
+      ...organization.suscripcion,
+      inicio: '2027-01-31T02:59:00.000Z',
+    },
+  };
+  await page.route('**/api/saas/admin/planes', (route) => route.fulfill({ json: [plan] }));
+  await page.route('**/api/saas/admin/organizaciones', (route) => route.fulfill({ json: [nearMidnight] }));
+  await page.route('**/api/saas/admin/organizaciones/org-37', (route) => route.fulfill({ json: nearMidnight.suscripcion }));
+  await page.route('**/api/saas/admin/organizaciones/org-37/auditoria', (route) => route.fulfill({ json: [
+    { id: 'audit-before-midnight', evento: 'ACTIVADA', creadoEn: '2027-01-31T02:59:00.000Z', motivo: 'Antes de medianoche' },
+    { id: 'audit-after-midnight', evento: 'RENOVADA', creadoEn: '2027-01-31T03:00:00.000Z', motivo: 'Después de medianoche' },
+  ] }));
+
+  await page.goto('/saas-admin');
+  await page.getByRole('button', { name: 'Ver detalle' }).click();
+  await expect(page.getByText('30/1/27, 11:59 p. m.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Historial comercial' }).click();
+  await expect(page.getByText('30/1/27, 11:59 p. m.')).toBeVisible();
+  await expect(page.getByText('31/1/27, 12:00 a. m.')).toBeVisible();
 });
 
 test('un usuario operativo recibe una pantalla de acceso denegado', async ({ page }) => {
@@ -132,9 +161,28 @@ test('muestra días restantes y envía una renovación con motivo', async ({ pag
   await page.getByRole('button', { name: 'Ver detalle' }).click();
   await expect(page.getByText('Días restantes')).toBeVisible();
   await expect(page.getByText('30')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Iniciar demo' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Renovar' }).click();
+  await expect(page.getByRole('heading', { name: 'Renovar suscripción' })).toBeVisible();
+  await expect(page.getByTestId('commercial-plan-select')).toHaveClass(/Mui-disabled/);
+  await expect(page.getByText('Vencimiento vigente: 1 ene 2027')).toBeVisible();
   await page.getByLabel('Nuevo vencimiento').fill('2027-02-01');
   await page.getByLabel('Motivo').fill('Renovación anual aprobada');
   await page.getByRole('button', { name: 'Confirmar' }).click();
   await expect.poll(() => renewalBody).toMatchObject({ finPeriodo: '2027-02-01', motivo: 'Renovación anual aprobada' });
+});
+
+test('expone sólo las operaciones válidas para una suscripción suspendida', async ({ page }) => {
+  await prepareSession(page);
+  const suspended = { ...organization, suscripcion: { ...organization.suscripcion, estado: 'SUSPENDIDA', estadoEfectivo: 'SUSPENDIDA' } };
+  await page.route('**/api/saas/admin/planes', (route) => route.fulfill({ json: [plan] }));
+  await page.route('**/api/saas/admin/organizaciones', (route) => route.fulfill({ json: [suspended] }));
+  await page.route('**/api/saas/admin/organizaciones/org-37', (route) => route.fulfill({ json: suspended.suscripcion }));
+
+  await page.goto('/saas-admin');
+  await page.getByRole('button', { name: 'Ver detalle' }).click();
+  await expect(page.getByRole('button', { name: 'Reactivar suscripción' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Suspender' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Renovar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cancelar' })).toBeVisible();
 });
