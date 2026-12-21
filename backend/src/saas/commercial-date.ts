@@ -42,3 +42,12 @@ export function sameCommercialDate(left: Date | null | undefined, right: Date | 
 export function commercialDateCompare(left: Date, right: Date) {
   return commercialDateKey(left)! < commercialDateKey(right)! ? -1 : commercialDateKey(left)! > commercialDateKey(right)! ? 1 : 0;
 }
+
+export function commercialDaysRemaining(value: Date | null | undefined, now = new Date()) {
+  const expiryKey = commercialDateKey(value);
+  const todayKey = commercialDateKey(now);
+  if (!expiryKey || !todayKey) return null;
+  const expiryDay = Date.parse(`${expiryKey}T00:00:00.000Z`);
+  const today = Date.parse(`${todayKey}T00:00:00.000Z`);
+  return Math.max(0, Math.ceil((expiryDay - today) / (24 * 60 * 60 * 1000)));
+}

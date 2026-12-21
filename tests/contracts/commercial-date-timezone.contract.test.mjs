@@ -16,6 +16,7 @@ test('commercial dates use a UTC canonical instant and UTC presentation', async 
   ]);
 
   assert.match(backendDate, /Date\.UTC\(year, month - 1, day, COMMERCIAL_DATE_HOUR_UTC\)/);
+  assert.match(backendDate, /function commercialDaysRemaining/);
   assert.match(controller, /parseCommercialDate\(dto\.finPeriodo\)/);
   assert.match(service, /normalizeCommercialDate\(finPeriodo\)/);
   assert.match(service, /sameCommercialDate\(current\.finPeriodo, normalizedFinPeriodo\)/);

@@ -9,7 +9,7 @@ import {
 } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { commercialDateCompare, normalizeCommercialDate, sameCommercialDate } from './commercial-date';
+import { commercialDateCompare, commercialDaysRemaining, normalizeCommercialDate, sameCommercialDate } from './commercial-date';
 
 const DEFAULT_TRIAL_DAYS = 15;
 type TransactionClient = Prisma.TransactionClient;
@@ -69,7 +69,7 @@ export class SaasCommercialService {
       inicio: subscription.inicio,
       finPeriodo: subscription.finPeriodo,
       pruebaFinalizaEn: subscription.pruebaFinalizaEn,
-      diasRestantes: expiry ? Math.max(0, Math.ceil((expiry.getTime() - Date.now()) / (24 * 60 * 60 * 1000))) : null,
+      diasRestantes: commercialDaysRemaining(expiry),
       motivo: subscription.motivo,
       plan: subscription.plan,
     };
