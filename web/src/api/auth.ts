@@ -25,6 +25,8 @@ export const authApi = {
   registerConsultora: async (data: RegisterConsultoraInput) => (await apiClient.post<{ message: string }>('/auth/register-consultora', data, publicRequest())).data,
   verifyEmail: async (token: string) => (await apiClient.post<{ message: string }>('/auth/verify-email', { token }, publicRequest())).data,
   resendVerification: async (email: string) => (await apiClient.post<{ message: string }>('/auth/resend-verification', { email }, publicRequest())).data,
+  requestPasswordReset: async (email: string) => (await apiClient.post<{ message: string }>('/auth/password-reset/request', { email }, publicRequest())).data,
+  confirmPasswordReset: async (token: string, password: string, passwordConfirmation: string) => (await apiClient.post<{ message: string }>('/auth/password-reset/confirm', { token, password, passwordConfirmation }, publicRequest())).data,
 
   logout: async (): Promise<void> => {
     await apiClient.post('/auth/logout');

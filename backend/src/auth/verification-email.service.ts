@@ -1,10 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SmtpEmailService } from '../notifications/smtp-email.service';
 
 @Injectable()
 export class VerificationEmailService {
-  private readonly logger = new Logger(VerificationEmailService.name);
 
   constructor(private readonly config: ConfigService, private readonly smtp: SmtpEmailService) {}
 

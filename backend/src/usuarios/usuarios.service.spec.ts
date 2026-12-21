@@ -13,6 +13,10 @@ describe('UsuariosService.changePassword', () => {
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    solicitudRecuperacionContrasena: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    $executeRaw: jest.fn(),
     $transaction: jest.fn(),
   };
   let service: UsuariosService;
@@ -40,9 +44,28 @@ describe('UsuariosService.changePassword', () => {
       where: { id: 'user-1' },
       data: { password: 'new-hash', tokenVersion: { increment: 1 }, refreshToken: null },
     });
+    expect(prisma.solicitudRecuperacionContrasena.updateMany).toHaveBeenCalledWith({
+      where: { usuarioId: 'user-1', usadoEn: null },
+      data: { usadoEn: expect.any(Date) },
+    });
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(response).toEqual({ message: 'Contraseña actualizada exitosamente' });
     expect(JSON.stringify(response)).not.toContain('Password');
+  });
+
+  it('invalidates active recovery links in the same password-change transaction', async () => {
+    prisma.usuario.findUnique.mockResolvedValue({ id: 'user-1', password: 'stored-hash' });
+    prisma.usuario.update.mockResolvedValue({ id: 'user-1' });
+    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+    (bcrypt.hash as jest.Mock).mockResolvedValue('new-hash');
+
+    await service.changePassword('user-1', {
+      currentPassword: 'Current123!',
+      newPassword: 'NewPassword123!',
+    });
+
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.solicitudRecuperacionContrasena.updateMany).toHaveBeenCalledTimes(1);
   });
 
   it('rejects an incorrect current password without updating the account', async () => {

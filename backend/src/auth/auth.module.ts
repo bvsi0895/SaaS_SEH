@@ -13,6 +13,8 @@ import { TenancyModule } from '../tenancy/tenancy.module';
 import { SaasModule } from '../saas/saas.module';
 import { VerificationEmailService } from './verification-email.service';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { PasswordResetEmailService } from './password-reset-email.service';
+import { PasswordRecoveryService } from './password-recovery.service';
 
 @Module({
   imports: [
@@ -33,7 +35,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, VerificationEmailService, JwtStrategy, LocalStrategy, JwtAuthGuard, RolesGuard],
+  providers: [AuthService, VerificationEmailService, PasswordResetEmailService, PasswordRecoveryService, JwtStrategy, LocalStrategy, JwtAuthGuard, RolesGuard],
   exports: [AuthService, JwtAuthGuard, RolesGuard],
 })
 export class AuthModule {}

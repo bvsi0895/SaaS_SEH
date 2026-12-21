@@ -10,7 +10,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUsuarioDto, UpdateUsuarioDto, ChangePasswordDto, AdminChangePasswordDto } from './dto';
-import { EstadoRelacionEmpresa, Rol } from '@prisma/client';
+import { EstadoRelacionEmpresa, Prisma, Rol } from '@prisma/client';
 import { RolOrganizacion } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { SaasCommercialService } from '../saas/saas-commercial.service';
@@ -462,6 +462,7 @@ export class UsuariosService {
    */
   async changePassword(userId: string, changePasswordDto: ChangePasswordDto) {
     await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
       const usuario = await tx.usuario.findUnique({
         where: { id: userId },
       });
@@ -484,6 +485,10 @@ export class UsuariosService {
           tokenVersion: { increment: 1 },
           refreshToken: null,
         },
+      });
+      await tx.solicitudRecuperacionContrasena.updateMany({
+        where: { usuarioId: userId, usadoEn: null },
+        data: { usadoEn: new Date() },
       });
     });
 
