@@ -21,9 +21,13 @@ test('commercial dates use a UTC canonical instant and UTC presentation', async 
   assert.match(service, /normalizeCommercialDate\(finPeriodo\)/);
   assert.match(service, /sameCommercialDate\(current\.finPeriodo, normalizedFinPeriodo\)/);
   assert.match(frontendDate, /timeZone: 'UTC'/);
+  assert.match(frontendDate, /function formatAdministrativeTimestamp/);
+  assert.match(frontendDate, /timeZone: 'America\/Argentina\/Buenos_Aires'/);
   assert.match(frontendDate, /isCommercialDateTodayOrFuture/);
   assert.match(dashboard, /formatCommercialDate\(value, 'long'\)/);
   assert.match(adminPage, /formatCommercialDate\(subscription\.estado/);
+  assert.match(adminPage, /formatAdministrativeTimestamp\(subscription\.inicio\)/);
+  assert.match(adminPage, /formatAdministrativeTimestamp\(entry\.creadoEn\)/);
   assert.match(notification, /timeZone: 'UTC'/);
 });
 

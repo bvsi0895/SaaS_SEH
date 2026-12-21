@@ -19,7 +19,7 @@ import { useSnackbar } from '../../contexts/SnackbarContext';
 import { saasApi, isSaasForbidden, isSaasNotFound, saasErrorMessage, type SaasAuditEntry, type SaasOrganization, type SaasPlan, type SaasSubscriptionState, type SaasSubscriptionStatus } from '../../api/saas';
 import { queryKeys } from '../../queryKeys';
 import { useAuth } from '../../contexts/AuthContext';
-import { compareCommercialDates, formatCommercialDate, isCommercialDateTodayOrFuture } from '../../utils/commercialDates';
+import { compareCommercialDates, formatAdministrativeTimestamp, formatCommercialDate, isCommercialDateTodayOrFuture } from '../../utils/commercialDates';
 
 const PAGE_SIZE = 8;
 const stateLabels: Record<SaasSubscriptionState, string> = {
@@ -94,7 +94,7 @@ function OrganizationDetailDialog({
             {[
               ['Estado', stateLabels[subscription.estadoEfectivo]],
               ['Plan', subscription.plan.nombre],
-              ['Inicio', formatDate(subscription.inicio)],
+              ['Inicio', formatAdministrativeTimestamp(subscription.inicio)],
               ['Vencimiento', formatCommercialDate(subscription.estado === 'TRIAL' ? subscription.pruebaFinalizaEn : subscription.finPeriodo)],
               ['Días restantes', subscription.diasRestantes === null ? 'Sin fecha' : String(subscription.diasRestantes)],
             ].map(([label, value]) => <Grid item xs={6} md={3} key={label}>
@@ -132,7 +132,7 @@ function OrganizationDetailDialog({
       {tab === 1 && <Stack spacing={1}>
         {audit.isPending ? <LinearProgress /> : audit.data?.length ? audit.data.map((entry) => <Card variant="outlined" key={entry.id} sx={{ boxShadow: 'none' }}>
           <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-            <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}><Typography fontWeight={600}>{entry.evento}</Typography><Typography variant="caption" color="text.secondary">{formatDate(entry.creadoEn)}</Typography></Stack>
+            <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}><Typography fontWeight={600}>{entry.evento}</Typography><Typography variant="caption" color="text.secondary">{formatAdministrativeTimestamp(entry.creadoEn)}</Typography></Stack>
             <Typography variant="body2">{entry.motivo || 'Sin motivo informado'}</Typography>
           </CardContent>
         </Card>) : <Typography color="text.secondary">No hay movimientos registrados.</Typography>}

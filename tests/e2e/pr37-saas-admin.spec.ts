@@ -55,6 +55,31 @@ test('AdministradorSaaS ve datos reales, detalle y confirma una suspensión con 
   await expect.poll(() => suspensionBody?.motivo).toBe('Mora documentada por el área comercial');
 });
 
+test('presenta inicio y auditoría correctamente al cruzar medianoche argentina', async ({ page }) => {
+  await prepareSession(page);
+  const nearMidnight = {
+    ...organization,
+    suscripcion: {
+      ...organization.suscripcion,
+      inicio: '2027-01-31T02:59:00.000Z',
+    },
+  };
+  await page.route('**/api/saas/admin/planes', (route) => route.fulfill({ json: [plan] }));
+  await page.route('**/api/saas/admin/organizaciones', (route) => route.fulfill({ json: [nearMidnight] }));
+  await page.route('**/api/saas/admin/organizaciones/org-37', (route) => route.fulfill({ json: nearMidnight.suscripcion }));
+  await page.route('**/api/saas/admin/organizaciones/org-37/auditoria', (route) => route.fulfill({ json: [
+    { id: 'audit-before-midnight', evento: 'ACTIVADA', creadoEn: '2027-01-31T02:59:00.000Z', motivo: 'Antes de medianoche' },
+    { id: 'audit-after-midnight', evento: 'RENOVADA', creadoEn: '2027-01-31T03:00:00.000Z', motivo: 'Después de medianoche' },
+  ] }));
+
+  await page.goto('/saas-admin');
+  await page.getByRole('button', { name: 'Ver detalle' }).click();
+  await expect(page.getByText('30/1/27, 11:59 p. m.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Historial comercial' }).click();
+  await expect(page.getByText('30/1/27, 11:59 p. m.')).toBeVisible();
+  await expect(page.getByText('31/1/27, 12:00 a. m.')).toBeVisible();
+});
+
 test('un usuario operativo recibe una pantalla de acceso denegado', async ({ page }) => {
   await prepareOperatorSession(page);
   await page.goto('/saas-admin');
