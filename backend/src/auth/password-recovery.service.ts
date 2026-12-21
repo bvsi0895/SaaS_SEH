@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { EventoSeguridad, Prisma } from '@prisma/client';
+import { EventoSeguridad, Prisma, Rol } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -66,6 +66,34 @@ export class PasswordRecoveryService {
     }
   }
 
+  private async dispatchResetEmail(request: { userId: string; email: string; nombre: string; tokenHash: string; rawToken: string }) {
+    let sent = false;
+    try {
+      sent = await this.resetEmail.sendReset(request.email, request.nombre, request.rawToken);
+    } catch {
+      sent = false;
+    }
+
+    if (!sent) {
+      try {
+        await this.prisma.$transaction(async (tx) => {
+          await tx.solicitudRecuperacionContrasena.updateMany({ where: { tokenHash: request.tokenHash, usadoEn: null }, data: { usadoEn: new Date() } });
+          await this.audit(tx, request.userId, EventoSeguridad.RECUPERACION_ENVIO_FALLIDO);
+        });
+      } catch {
+        this.logger.warn('No se pudo invalidar el token de recuperación cuyo correo falló');
+      }
+      this.logger.warn('No se pudo enviar un correo de recuperación; el token fue invalidado');
+      return;
+    }
+
+    try {
+      await this.prisma.$transaction((tx) => this.audit(tx, request.userId, EventoSeguridad.RECUPERACION_ENVIADA));
+    } catch {
+      this.logger.warn('No se pudo registrar el envío de recuperación');
+    }
+  }
+
   async requestPasswordReset(dto: RequestPasswordResetDto): Promise<PasswordResetResponseDto> {
     const email = dto.email.trim().toLowerCase();
     const request = await this.prisma.$transaction(async (tx) => {
@@ -75,13 +103,18 @@ export class PasswordRecoveryService {
           id: true,
           email: true,
           nombre: true,
+          rol: true,
+          empresaId: true,
           activo: true,
           requiereVerificacionEmail: true,
           emailVerificadoEn: true,
           empresa: { select: { activa: true } },
+          administradoresSaaS: { where: { activo: true }, select: { id: true } },
         },
       });
-      if (!user || !user.activo || !user.empresa.activa || (user.requiereVerificacionEmail && !user.emailVerificadoEn)) return null;
+      const hasActiveOperationalCompany = Boolean(user?.empresaId && user.empresa?.activa);
+      const hasActiveGlobalAuthorization = Boolean(user && !user.empresaId && user.rol === Rol.ADMIN_SAAS && user.administradoresSaaS.length > 0);
+      if (!user || !user.activo || (!hasActiveOperationalCompany && !hasActiveGlobalAuthorization) || (user.requiereVerificacionEmail && !user.emailVerificadoEn)) return null;
 
       // Serializa solicitudes por cuenta para que dos peticiones concurrentes
       // no emitan dos enlaces ni dejen dos tokens activos.
@@ -110,27 +143,9 @@ export class PasswordRecoveryService {
 
     if (!request) return GENERIC_RESPONSE;
 
-    let sent = false;
-    try {
-      sent = await this.resetEmail.sendReset(request.email, request.nombre, request.rawToken);
-    } catch {
-      sent = false;
-    }
-
-    if (!sent) {
-      await this.prisma.$transaction(async (tx) => {
-        await tx.solicitudRecuperacionContrasena.updateMany({ where: { tokenHash: request.tokenHash, usadoEn: null }, data: { usadoEn: new Date() } });
-        await this.audit(tx, request.userId, EventoSeguridad.RECUPERACION_ENVIO_FALLIDO);
-      });
-      this.logger.warn('No se pudo enviar un correo de recuperación; el token fue invalidado');
-      return GENERIC_RESPONSE;
-    }
-
-    try {
-      await this.prisma.$transaction((tx) => this.audit(tx, request.userId, EventoSeguridad.RECUPERACION_ENVIADA));
-    } catch {
-      this.logger.warn('No se pudo registrar el envío de recuperación');
-    }
+    // El correo no forma parte del tiempo de respuesta pública. Así, un SMTP
+    // lento o caído no permite distinguir una cuenta existente de una ausente.
+    void this.dispatchResetEmail(request);
     return GENERIC_RESPONSE;
   }
 
@@ -142,9 +157,8 @@ export class PasswordRecoveryService {
       where: { tokenHash },
       select: { id: true, usuarioId: true, expiraEn: true, usadoEn: true },
     });
-    const now = new Date();
-    if (!candidate || candidate.usadoEn || candidate.expiraEn <= now) {
-      await this.auditOutside(candidate?.usuarioId || null, EventoSeguridad.RECUPERACION_TOKEN_INVALIDO);
+    if (!candidate) {
+      await this.auditOutside(null, EventoSeguridad.RECUPERACION_TOKEN_INVALIDO);
       throw new BadRequestException('El enlace de recuperación no es válido o expiró');
     }
 
@@ -153,6 +167,7 @@ export class PasswordRecoveryService {
       await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${candidate.usuarioId}, 0))`);
         const current = await tx.solicitudRecuperacionContrasena.findUnique({ where: { tokenHash } });
+        const now = new Date();
         if (!current || current.usadoEn || current.expiraEn <= now) throw new BadRequestException('El enlace de recuperación no es válido o expiró');
 
         const consumed = await tx.solicitudRecuperacionContrasena.updateMany({
@@ -164,6 +179,10 @@ export class PasswordRecoveryService {
         await tx.usuario.update({
           where: { id: current.usuarioId },
           data: { password, tokenVersion: { increment: 1 }, refreshToken: null },
+        });
+        await tx.solicitudRecuperacionContrasena.updateMany({
+          where: { usuarioId: current.usuarioId, usadoEn: null },
+          data: { usadoEn: now },
         });
         await this.audit(tx, current.usuarioId, EventoSeguridad.RECUPERACION_COMPLETADA);
       });

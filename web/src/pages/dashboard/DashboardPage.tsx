@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   CardContent,
+  Chip,
   Grid,
   Paper,
   Skeleton,
@@ -38,12 +39,14 @@ import {
 } from 'recharts';
 import { dashboardApi } from '../../api/dashboard';
 import { queryKeys } from '../../queryKeys';
+import { formatCommercialDate } from '../../utils/commercialDates';
 import { reportesApi } from '../../api/reportes';
 import PageHeader from '../../components/common/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import EstablishmentSelector from '../../components/common/EstablishmentSelector';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import { saasApi } from '../../api/saas';
+import type { SaasSubscriptionState, SaasSubscriptionStatus } from '../../api/saas';
 
 interface KPICardProps {
   title: string;
@@ -122,6 +125,39 @@ function QueryError({
   );
 }
 
+const subscriptionStateLabels: Record<SaasSubscriptionState, string> = {
+  TRIAL: 'Demo activa',
+  ACTIVA: 'Suscripción activa',
+  SUSPENDIDA: 'Suscripción suspendida',
+  VENCIDA: 'Suscripción vencida',
+  CANCELADA: 'Suscripción cancelada',
+};
+
+const subscriptionStateColors: Record<SaasSubscriptionState, 'info' | 'success' | 'warning' | 'error' | 'default'> = {
+  TRIAL: 'info',
+  ACTIVA: 'success',
+  SUSPENDIDA: 'warning',
+  VENCIDA: 'error',
+  CANCELADA: 'default',
+};
+
+function formatSubscriptionDate(value: string | null) {
+  if (!value) return 'Sin fecha de vencimiento';
+  return formatCommercialDate(value, 'long');
+}
+
+function remainingTrialDays(value: string | null) {
+  if (!value) return null;
+  return Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / 86_400_000));
+}
+
+function subscriptionExpirationDate(subscription: SaasSubscriptionStatus) {
+  // The effective state is calculated from the persisted subscription and can
+  // be VENCIDA while the persisted state is still TRIAL. Keep using the trial
+  // field in that case so the dashboard does not lose the real expiry date.
+  return subscription.estado === 'TRIAL' ? subscription.pruebaFinalizaEn : subscription.finPeriodo;
+}
+
 export default function DashboardPage() {
   const { user, activeContextId } = useAuth();
   const { showError } = useSnackbar();
@@ -129,10 +165,11 @@ export default function DashboardPage() {
   const [generandoInforme, setGenerandoInforme] = useState(false);
   const filters = establecimientoId ? { establecimientoId } : undefined;
   const dashboardScope = { contextId: activeContextId, userId: user?.id, role: user?.rol };
+  const isConsultoraAdmin = user?.rolOrganizacion === 'OWNER' || user?.rolOrganizacion === 'ADMIN_ORGANIZACION';
   const subscriptionQuery = useQuery({
     queryKey: queryKeys.saasAccountStatus(user?.id),
     queryFn: saasApi.getOwnStatus,
-    enabled: !!user?.id,
+    enabled: !!user?.id && isConsultoraAdmin,
     retry: false,
   });
   const kpisQuery = useQuery({
@@ -206,8 +243,31 @@ export default function DashboardPage() {
         title={`Bienvenido, ${user?.nombre}`}
         subtitle="Resumen de actividad del sistema"
       />
+      {isConsultoraAdmin && subscriptionQuery.isError && <Alert severity="warning" sx={{ mb: 3 }}>
+        No se pudo cargar el estado comercial de la consultora.
+      </Alert>}
+      {isConsultoraAdmin && subscriptionQuery.data && <Card sx={{ mb: 3 }}>
+        <CardContent>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, gap: 2, flexWrap: 'wrap' }}>
+            <Box>
+              <Typography variant="h6">Estado de la cuenta comercial</Typography>
+              <Typography variant="body2" color="text.secondary">Plan {subscriptionQuery.data.plan.nombre}</Typography>
+            </Box>
+            <Chip
+              label={subscriptionStateLabels[subscriptionQuery.data.estadoEfectivo]}
+              color={subscriptionStateColors[subscriptionQuery.data.estadoEfectivo]}
+            />
+          </Box>
+          <Typography sx={{ mt: 2 }}>
+            Vencimiento: <strong>{formatSubscriptionDate(subscriptionExpirationDate(subscriptionQuery.data))}</strong>
+          </Typography>
+          {subscriptionQuery.data.estadoEfectivo === 'TRIAL' && subscriptionQuery.data.pruebaFinalizaEn && <Typography variant="body2" color="text.secondary">
+            Quedan {remainingTrialDays(subscriptionQuery.data.pruebaFinalizaEn)} días de prueba.
+          </Typography>}
+        </CardContent>
+      </Card>}
       {subscriptionQuery.data?.estadoEfectivo === 'TRIAL' && subscriptionQuery.data.pruebaFinalizaEn && <Alert severity="info" sx={{ mb: 3 }}>
-        <strong>Demo activa.</strong> Quedan {Math.max(0, Math.ceil((new Date(subscriptionQuery.data.pruebaFinalizaEn).getTime() - Date.now()) / 86_400_000))} días de prueba en el plan {subscriptionQuery.data.plan.nombre}.
+        <strong>Demo activa.</strong> Quedan {remainingTrialDays(subscriptionQuery.data.pruebaFinalizaEn)} días de prueba en el plan {subscriptionQuery.data.plan.nombre}.
       </Alert>}
       {subscriptionQuery.data?.estadoEfectivo === 'VENCIDA' && <Alert severity="warning" sx={{ mb: 3 }}><strong>La prueba finalizó.</strong> Regularizá la suscripción para continuar operando.</Alert>}
       <Paper sx={{ p: 2, mb: 3 }}>

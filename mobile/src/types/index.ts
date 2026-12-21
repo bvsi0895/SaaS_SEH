@@ -1,5 +1,5 @@
 // Enums
-export type Rol = 'ADMIN_EMPRESA' | 'SUPERVISOR' | 'TECNICO';
+export type Rol = 'ADMIN_SAAS' | 'ADMIN_EMPRESA' | 'SUPERVISOR' | 'TECNICO';
 export type TipoChecklist = 'GENERAL' | 'EPP' | 'ORDEN_LIMPIEZA' | 'RIESGO_QUIMICO' | 'MAQUINARIA' | 'ERGONOMIA' | 'INCENDIO' | 'OTRO';
 export type EstadoInspeccion = 'PENDIENTE' | 'EN_PROGRESO' | 'COMPLETADA' | 'CANCELADA';
 export type CumplimientoItem = 'PENDIENTE' | 'CUMPLE' | 'NO_CUMPLE' | 'NO_APLICA' | 'OBSERVACION';
@@ -14,7 +14,7 @@ export interface Usuario {
   apellido: string;
   rol: Rol;
   activo: boolean;
-  empresaId: string;
+  empresaId: string | null;
   organizacionId?: string;
   organizacionEmpresaId?: string;
 }

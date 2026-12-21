@@ -23,6 +23,10 @@ test('PR41 expone recuperación pública segura e idempotente', async () => {
   assert.match(service, /refreshToken: null/);
   assert.match(service, /pg_advisory_xact_lock/);
   assert.match(service, /RECUPERACION_TOKEN_INVALIDO/);
+  assert.match(service, /void this\.dispatchResetEmail\(request\)/);
+  assert.match(service, /solicitudRecuperacionContrasena\.updateMany\(\{\s*where: \{ usuarioId: current\.usuarioId, usadoEn: null \}/);
+  assert.match(service, /administradoresSaaS: \{ where: \{ activo: true \}/);
+  assert.match(controller, /@Public\(\)[\s\S]*password-reset\/request/);
   assert.match(dto, /passwordConfirmation/);
   assert.match(schema, /model SolicitudRecuperacionContrasena/);
   assert.match(schema, /model AuditoriaSeguridad/);
@@ -48,6 +52,7 @@ test('PR41 documenta la configuración y el circuito web', async () => {
   assert.match(resetPage, /PasswordRecoveryResetPage/);
   assert.match(e2e, /password-reset\/request/);
   assert.match(e2e, /password-reset\/confirm/);
+  assert.match(e2e, /sesión activa/);
   assert.match(docs, /tokenVersion/);
   assert.match(docs, /20261202110000/);
 });

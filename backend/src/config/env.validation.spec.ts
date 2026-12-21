@@ -25,5 +25,7 @@ describe('validateEnvironment', () => {
     expect(() => validateEnvironment({ SAAS_TRIAL_DAYS: '0' })).toThrow(/SAAS_TRIAL_DAYS/);
     expect(() => validateEnvironment({ PASSWORD_RESET_TTL_MINUTES: '0' })).toThrow(/PASSWORD_RESET_TTL_MINUTES/);
     expect(() => validateEnvironment({ PASSWORD_RESET_RESEND_COOLDOWN_SECONDS: '5' })).toThrow(/PASSWORD_RESET_RESEND_COOLDOWN_SECONDS/);
+    expect(() => validateEnvironment({ SAAS_EXPIRY_NOTIFICATION_DAYS: '7,invalid' })).toThrow(/SAAS_EXPIRY_NOTIFICATION_DAYS/);
+    expect(() => validateEnvironment({ SAAS_EXPIRY_NOTIFICATIONS_ENABLED: 'yes' })).toThrow(/SAAS_EXPIRY_NOTIFICATIONS_ENABLED/);
   });
 });

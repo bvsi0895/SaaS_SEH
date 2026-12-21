@@ -21,8 +21,8 @@ export class UsuarioResponseDto {
   @ApiProperty({ enum: RolOrganizacion, required: false })
   rolOrganizacion?: RolOrganizacion;
 
-  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
-  empresaId: string;
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000', nullable: true, required: false })
+  empresaId: string | null;
 
   @ApiProperty({ example: true })
   activo: boolean;

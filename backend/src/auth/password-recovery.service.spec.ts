@@ -5,8 +5,8 @@ import { PasswordRecoveryService } from './password-recovery.service';
 
 describe('PasswordRecoveryService', () => {
   const user = {
-    id: 'user-1', email: 'ana@seh.test', nombre: 'Ana', activo: true,
-    requiereVerificacionEmail: false, emailVerificadoEn: null, empresa: { activa: true },
+    id: 'user-1', email: 'ana@seh.test', nombre: 'Ana', activo: true, empresaId: 'company-1',
+    requiereVerificacionEmail: false, emailVerificadoEn: null, empresa: { activa: true }, administradoresSaaS: [],
   };
 
   it('returns the same response for unknown accounts and sends no email', async () => {
@@ -18,6 +18,22 @@ describe('PasswordRecoveryService', () => {
 
     await expect(service.requestPasswordReset({ email: 'nobody@seh.test' })).resolves.toEqual({ message: expect.stringContaining('cuenta activa') });
     expect(email.sendReset).not.toHaveBeenCalled();
+  });
+
+  it('supports an authorized global SaaS administrator without an operational company', async () => {
+    const globalUser = { ...user, rol: 'ADMIN_SAAS', empresa: null, empresaId: null, administradoresSaaS: [{ id: 'saas-admin-1' }] };
+    const tx = {
+      $executeRaw: jest.fn(),
+      usuario: { findUnique: jest.fn().mockResolvedValue(globalUser) },
+      solicitudRecuperacionContrasena: { findFirst: jest.fn().mockResolvedValue(null), updateMany: jest.fn().mockResolvedValue({ count: 0 }), create: jest.fn().mockResolvedValue({}) },
+      auditoriaSeguridad: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const email = { sendReset: jest.fn().mockResolvedValue(true) };
+    const prisma: any = { $transaction: jest.fn(async (callback: (client: any) => Promise<unknown>) => callback(tx)) };
+    const service = new PasswordRecoveryService(prisma, { get: jest.fn() } as never, email as never);
+
+    await expect(service.requestPasswordReset({ email: globalUser.email })).resolves.toEqual({ message: expect.stringContaining('cuenta activa') });
+    expect(email.sendReset).toHaveBeenCalledWith(globalUser.email, globalUser.nombre, expect.any(String));
   });
 
   it('stores only a token hash, applies the account cooldown and audits the request', async () => {
@@ -59,8 +75,27 @@ describe('PasswordRecoveryService', () => {
     const service = new PasswordRecoveryService(prisma, { get: jest.fn() } as never, email as never);
 
     await expect(service.requestPasswordReset({ email: user.email })).resolves.toEqual({ message: expect.stringContaining('cuenta activa') });
+    await new Promise((resolve) => setImmediate(resolve));
     expect(updateMany).toHaveBeenCalledTimes(2);
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ evento: EventoSeguridad.RECUPERACION_ENVIO_FALLIDO }) }));
+  });
+
+  it('returns before a slow SMTP provider completes', async () => {
+    let releaseEmail!: (sent: boolean) => void;
+    const sendReset = jest.fn().mockReturnValue(new Promise<boolean>((resolve) => { releaseEmail = resolve; }));
+    const tx = {
+      $executeRaw: jest.fn(),
+      usuario: { findUnique: jest.fn().mockResolvedValue(user) },
+      solicitudRecuperacionContrasena: { findFirst: jest.fn().mockResolvedValue(null), updateMany: jest.fn().mockResolvedValue({ count: 0 }), create: jest.fn().mockResolvedValue({}) },
+      auditoriaSeguridad: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const prisma: any = { $transaction: jest.fn(async (callback: (client: any) => Promise<unknown>) => callback(tx)) };
+    const service = new PasswordRecoveryService(prisma, { get: jest.fn() } as never, { sendReset } as never);
+
+    await expect(service.requestPasswordReset({ email: user.email })).resolves.toEqual({ message: expect.stringContaining('cuenta activa') });
+    expect(sendReset).toHaveBeenCalledTimes(1);
+    releaseEmail(true);
+    await new Promise((resolve) => setImmediate(resolve));
   });
 
   it('consumes a token once, changes the password and revokes prior sessions', async () => {
@@ -83,6 +118,7 @@ describe('PasswordRecoveryService', () => {
     await expect(service.resetPassword({ token: rawToken, password: 'NewPassword123!', passwordConfirmation: 'NewPassword123!' })).resolves.toEqual({ message: expect.stringContaining('actualizada') });
     expect(updateUser).toHaveBeenCalledWith({ where: { id: user.id }, data: { password: expect.any(String), tokenVersion: { increment: 1 }, refreshToken: null } });
     expect(updateUser.mock.calls[0][0].data.password).not.toBe('NewPassword123!');
+    expect(tx.solicitudRecuperacionContrasena.updateMany).toHaveBeenCalledTimes(2);
     expect(tokenHash).toHaveLength(64);
   });
 

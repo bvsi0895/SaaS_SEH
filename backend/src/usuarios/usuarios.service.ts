@@ -10,7 +10,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUsuarioDto, UpdateUsuarioDto, ChangePasswordDto, AdminChangePasswordDto } from './dto';
-import { EstadoRelacionEmpresa, Rol } from '@prisma/client';
+import { EstadoRelacionEmpresa, Prisma, Rol } from '@prisma/client';
 import { RolOrganizacion } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { SaasCommercialService } from '../saas/saas-commercial.service';
@@ -328,6 +328,9 @@ export class UsuariosService {
     organizacionId?: string,
     organizacionEmpresaId?: string,
   ) {
+    if (createUsuarioDto.rol === Rol.ADMIN_SAAS) {
+      throw new ForbiddenException('Los Administradores SaaS sólo se aprovisionan mediante el CLI del servidor');
+    }
     // Verificar que el email no existe
     const existingUser = await this.findByEmail(createUsuarioDto.email);
     if (existingUser) {
@@ -420,6 +423,10 @@ export class UsuariosService {
   async update(id: string, updateUsuarioDto: UpdateUsuarioDto, empresaId?: string, organizacionId?: string, organizacionEmpresaId?: string) {
     const { rol, activo, nombre, apellido } = updateUsuarioDto;
 
+    if (rol === Rol.ADMIN_SAAS) {
+      throw new ForbiddenException('Los Administradores SaaS sólo se aprovisionan mediante el CLI del servidor');
+    }
+
     if (organizacionId && organizacionEmpresaId) {
       if (nombre !== undefined || apellido !== undefined) {
         throw new ForbiddenException('El nombre y apellido son identidad global; deben modificarse mediante el perfil del usuario');
@@ -455,6 +462,7 @@ export class UsuariosService {
    */
   async changePassword(userId: string, changePasswordDto: ChangePasswordDto) {
     await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
       const usuario = await tx.usuario.findUnique({
         where: { id: userId },
       });
@@ -477,6 +485,10 @@ export class UsuariosService {
           tokenVersion: { increment: 1 },
           refreshToken: null,
         },
+      });
+      await tx.solicitudRecuperacionContrasena.updateMany({
+        where: { usuarioId: userId, usadoEn: null },
+        data: { usadoEn: new Date() },
       });
     });
 

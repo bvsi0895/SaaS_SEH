@@ -7,7 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 export interface JwtPayload {
   sub: string; // userId
   email: string;
-  empresaId: string;
+  empresaId: string | null;
   rol: string;
   tokenVersion: number;
   tokenType: 'access' | 'refresh';
@@ -55,6 +55,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Usuario no encontrado');
     }
 
+    const saasAdministrator = usuario.empresaId === null
+      ? await this.prisma.administradorSaaS.findFirst({
+        where: { usuarioId: usuario.id, activo: true },
+        select: { id: true },
+      })
+      : null;
+
+    if (!usuario.empresaId && (!saasAdministrator || usuario.rol !== 'ADMIN_SAAS')) {
+      throw new UnauthorizedException('La identidad no tiene un contexto operativo ni autorización SaaS');
+    }
+
     if (payload.tokenVersion !== usuario.tokenVersion) {
       throw new UnauthorizedException('Token invalidado; vuelva a iniciar sesión');
     }
@@ -67,7 +78,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Verifique su correo electrónico antes de acceder');
     }
 
-    if (!usuario.empresa.activa) {
+    if (usuario.empresaId && (!usuario.empresa || !usuario.empresa.activa)) {
       throw new UnauthorizedException('Empresa desactivada');
     }
 
@@ -76,6 +87,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // bloquear aquí por el vínculo que quedó embebido en un JWT antiguo:
     // revocar una consultora no revoca el resto de accesos del usuario.
     const { password, refreshToken, ...result } = usuario;
-    return result;
+    return {
+      ...result,
+      rol: saasAdministrator ? 'ADMIN_SAAS' : result.rol,
+      esAdministradorSaaS: Boolean(saasAdministrator),
+    };
   }
 }

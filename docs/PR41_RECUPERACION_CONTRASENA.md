@@ -24,15 +24,27 @@ leer el token dentro de un advisory lock y lo consume con una actualización
 condicional, por lo que dos confirmaciones concurrentes no pueden cambiar la
 contraseña dos veces.
 
+El envío SMTP se dispara después de reservar la solicitud y no forma parte del
+tiempo de respuesta HTTP. La respuesta pública vuelve inmediatamente con el
+mismo mensaje, incluso si el proveedor SMTP está lento o no disponible.
+
 ## Token, sesiones y auditoría
 
 El token se genera con `randomBytes(32)` y sólo se persiste su hash SHA-256.
 Nunca se guarda en logs, metadata de auditoría ni almacenamiento del navegador.
 Al confirmar, se incrementa `tokenVersion` y se elimina `refreshToken`, lo que
-invalida sesiones y refresh tokens anteriores. Los eventos de seguridad se
-registran sin credenciales ni tokens. Si SMTP falla, el token queda invalidado y
-la respuesta sigue siendo uniforme; el usuario puede solicitar otro enlace luego
-del cooldown.
+invalida sesiones y refresh tokens anteriores. También se invalidan, dentro de
+la misma transacción, todos los enlaces de recuperación todavía activos. El
+cambio de contraseña autenticado aplica la misma invalidación y advisory lock.
+Los eventos de seguridad se registran sin credenciales ni tokens. Si SMTP
+falla, el token queda invalidado de forma asíncrona y la respuesta sigue siendo
+uniforme; el usuario puede solicitar otro enlace luego del cooldown.
+
+Las rutas de recuperación son públicas aunque exista una sesión local. Sus
+llamadas omiten el bearer token y conservan intactos los tokens de la sesión
+activa, de modo que un enlace dirigido a otra cuenta no mezcla identidades. Un
+Administrador SaaS autorizado también puede solicitar recuperación sin empresa
+operativa.
 
 ## Configuración
 

@@ -25,6 +25,7 @@ import { TenancyService } from '../tenancy/tenancy.service';
 import { Roles } from './decorators/roles.decorator';
 import { RolesGuard } from './guards/roles.guard';
 import { PasswordRecoveryService } from './password-recovery.service';
+import { AllowGlobalSaas } from './decorators/global-saas.decorator';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -120,6 +121,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @AllowGlobalSaas()
   @Get('me')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener usuario actual' })
@@ -133,6 +135,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @AllowGlobalSaas()
   @Get('contextos')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Listar contextos multiempresa autorizados' })
@@ -166,6 +169,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @AllowGlobalSaas()
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
