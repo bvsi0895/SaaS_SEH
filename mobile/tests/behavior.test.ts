@@ -11,6 +11,7 @@ import {
   canStartInspection,
   createIdempotencyKeyFactory,
   hasRequiredEstablishment,
+  startInspectionIfPending,
 } from '../src/domain/mobileBehaviors.ts';
 
 function session(overrides: Partial<SessionSnapshot> = {}): SessionSnapshot {
@@ -35,6 +36,25 @@ test('la validación de inspección exige establecimiento y permite iniciar pend
   assert.equal(hasRequiredEstablishment('est-1'), true);
   assert.equal(canStartInspection('PENDIENTE'), true);
   assert.equal(canStartInspection('EN_PROGRESO'), false);
+});
+
+test('el inicio de una inspección pendiente invoca la operación real una sola vez', async () => {
+  let calls = 0;
+  const result = await startInspectionIfPending('PENDIENTE', async () => {
+    calls += 1;
+    return { id: 'inspection-1', estado: 'EN_PROGRESO' };
+  });
+  assert.deepEqual(result, { id: 'inspection-1', estado: 'EN_PROGRESO' });
+  assert.equal(calls, 1);
+
+  await assert.rejects(
+    startInspectionIfPending('EN_PROGRESO', async () => {
+      calls += 1;
+      return result;
+    }),
+    /Sólo se pueden iniciar inspecciones pendientes/,
+  );
+  assert.equal(calls, 1);
 });
 
 test('dos respuestas 401 de la misma sesión comparten un único refresh', async () => {
