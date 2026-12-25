@@ -18,7 +18,7 @@ test('el entorno de preview apunta al backend HTTPS de demo', () => {
 test('la capa HTTP envía el contexto autorizado y coordina refresh concurrente', () => {
   const client = read('src/api/client.ts');
   assert.match(client, /X-Organizacion-Empresa-Id/);
-  assert.match(client, /refreshPromise/);
+  assert.match(client, /refreshCoordinator/);
   assert.match(client, /notifySessionExpired/);
 });
 
@@ -37,6 +37,8 @@ test('las capacidades operativas se conectan a endpoints existentes del backend'
   assert.match(activities, /\/finalizar/);
   assert.match(activities, /\/evidencias/);
   assert.match(inspections, /\/inspecciones/);
+  assert.match(inspections, /\/iniciar/);
+  assert.match(inspections, /establecimientoId: string/);
 });
 
 test('no se versionan artefactos de firma ni credenciales', () => {
@@ -45,4 +47,11 @@ test('no se versionan artefactos de firma ni credenciales', () => {
   assert.match(gitignore, /\*\.p8/);
   assert.match(gitignore, /\.env\.\*/);
   assert.doesNotMatch(read('eas.json'), /privateKey|password|token|secret/i);
+});
+
+test('los recursos gráficos declarados en app.json están presentes', () => {
+  const app = JSON.parse(read('app.json'));
+  for (const resource of [app.expo.icon, app.expo.splash.image, app.expo.android.adaptiveIcon.foregroundImage, app.expo.web.favicon]) {
+    assert.equal(fs.existsSync(path.join(root, resource)), true, resource);
+  }
 });

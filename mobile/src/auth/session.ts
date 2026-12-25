@@ -6,7 +6,14 @@ export const SESSION_KEYS = {
   activeContextId: 'activeOrganizacionEmpresaId',
 } as const;
 
+let sessionGeneration = 0;
+
+export function getSessionGeneration() {
+  return sessionGeneration;
+}
+
 export async function clearStoredSession() {
+  sessionGeneration += 1;
   await Promise.all([
     SecureStore.deleteItemAsync(SESSION_KEYS.accessToken),
     SecureStore.deleteItemAsync(SESSION_KEYS.refreshToken),

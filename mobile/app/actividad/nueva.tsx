@@ -10,6 +10,7 @@ import Input from '../../src/components/Input';
 import Loading from '../../src/components/Loading';
 import { colors, fontSize, spacing, borderRadius } from '../../src/constants/theme';
 import type { TipoActividadTecnica } from '../../src/types';
+import { createIdempotencyKeyFactory } from '../../src/domain/mobileBehaviors';
 
 const types: { value: TipoActividadTecnica; label: string }[] = [
   { value: 'INSPECCION', label: 'Inspección' },
@@ -27,6 +28,7 @@ export default function NuevaActividadScreen() {
   const [establishmentId, setEstablishmentId] = useState<string>();
   const [description, setDescription] = useState('');
   const [sector, setSector] = useState('');
+  const [idempotencyKeyFactory] = useState(() => createIdempotencyKeyFactory());
   const { data: establishments, isLoading } = useQuery({
     queryKey: ['establecimientos'],
     queryFn: establecimientosApi.getMine,
@@ -53,7 +55,7 @@ export default function NuevaActividadScreen() {
       establecimientoId: establishmentId,
       responsableSectorNombre: sector.trim() || undefined,
       descripcion: description.trim() || undefined,
-      idempotencyKey: `mobile-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      idempotencyKey: idempotencyKeyFactory(),
       fuenteRegistro: 'MOVIL',
     });
   };

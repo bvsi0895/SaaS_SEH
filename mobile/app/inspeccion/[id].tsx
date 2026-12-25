@@ -19,6 +19,7 @@ import StatusBadge from '../../src/components/StatusBadge';
 import Loading from '../../src/components/Loading';
 import { colors, spacing, fontSize, borderRadius } from '../../src/constants/theme';
 import type { CumplimientoItem, InspeccionItem } from '../../src/types';
+import { canStartInspection } from '../../src/domain/mobileBehaviors';
 
 const cumplimientoOptions: { value: CumplimientoItem; label: string; icon: string; color: string }[] = [
   { value: 'CUMPLE', label: 'Cumple', icon: 'checkmark-circle', color: colors.success },
@@ -78,6 +79,16 @@ export default function InspeccionDetailScreen() {
     },
   });
 
+  const iniciarMutation = useMutation({
+    mutationFn: () => inspeccionesApi.iniciar(id!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['inspeccion', id] });
+      queryClient.invalidateQueries({ queryKey: ['inspecciones'] });
+      Alert.alert('Éxito', 'Inspección iniciada correctamente');
+    },
+    onError: () => Alert.alert('Error', 'No se pudo iniciar la inspección'),
+  });
+
   const handleCumplimiento = (item: InspeccionItem, cumplimiento: CumplimientoItem) => {
     if (cumplimiento === 'OBSERVACION' || cumplimiento === 'NO_CUMPLE') {
       setSelectedItem({ ...item, cumplimiento });
@@ -113,6 +124,7 @@ export default function InspeccionDetailScreen() {
   const totalItems = inspeccion.items?.length || 0;
   const progreso = totalItems > 0 ? Math.round((itemsCompletados / totalItems) * 100) : 0;
   const isEditable = inspeccion.estado === 'EN_PROGRESO';
+  const canStart = canStartInspection(inspeccion.estado);
 
   return (
     <View style={styles.container}>
@@ -137,6 +149,17 @@ export default function InspeccionDetailScreen() {
         </Card>
 
         {/* Acciones rapidas */}
+        {canStart && (
+          <View style={styles.quickActions}>
+            <Button
+              title="Iniciar Inspección"
+              onPress={() => iniciarMutation.mutate()}
+              loading={iniciarMutation.isPending}
+              style={styles.actionButton}
+            />
+          </View>
+        )}
+
         {isEditable && (
           <View style={styles.quickActions}>
             <Button

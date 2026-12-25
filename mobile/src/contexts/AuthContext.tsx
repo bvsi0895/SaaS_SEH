@@ -27,6 +27,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [activeContextId, setActiveContextId] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
+  const clearOperationalCache = useCallback(async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+  }, [queryClient]);
+
   const loadContexts = useCallback(async (userToSync: Usuario | null = null) => {
     const available = await authApi.getContexts();
     if (!available.length) {
@@ -57,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const userData = await authApi.getProfile();
       await loadContexts(userData);
     } catch {
+      await clearOperationalCache();
       await clearStoredSession();
       setUser(null);
       setContextos([]);
@@ -64,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, [loadContexts]);
+  }, [clearOperationalCache, loadContexts]);
 
   useEffect(() => {
     checkAuth();
@@ -74,16 +80,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setContextos([]);
     setActiveContextId(null);
-    queryClient.clear();
-  }), [queryClient]);
+    void clearOperationalCache();
+  }), [clearOperationalCache]);
 
   const login = async (credentials: LoginCredentials) => {
     try {
+      await clearOperationalCache();
+      await clearStoredSession();
+      setUser(null);
+      setContextos([]);
+      setActiveContextId(null);
       const response = await authApi.login(credentials);
       await SecureStore.setItemAsync(SESSION_KEYS.accessToken, response.accessToken);
       await SecureStore.setItemAsync(SESSION_KEYS.refreshToken, response.refreshToken);
       await loadContexts(response.usuario);
     } catch (error) {
+      await clearOperationalCache();
       await clearStoredSession();
       setUser(null);
       setContextos([]);
@@ -94,11 +106,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     try {
+      await clearOperationalCache();
       await authApi.logout();
     } catch {
       // Ignorar errores de logout
     } finally {
       await clearStoredSession();
+      await clearOperationalCache();
       setUser(null);
       setContextos([]);
       setActiveContextId(null);
@@ -113,7 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await SecureStore.setItemAsync(SESSION_KEYS.activeContextId, contextId);
     setActiveContextId(contextId);
     setUser((currentUser) => syncUserWithContext(currentUser, selectedContext));
-    queryClient.clear();
+    await clearOperationalCache();
     await loadContexts(user);
   };
 
