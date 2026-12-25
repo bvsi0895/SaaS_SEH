@@ -17,8 +17,9 @@ test('el entorno de preview apunta al backend HTTPS de demo', () => {
 
 test('la capa HTTP envía el contexto autorizado y coordina refresh concurrente', () => {
   const client = read('src/api/client.ts');
-  assert.match(client, /X-Organizacion-Empresa-Id/);
-  assert.match(client, /refreshCoordinator/);
+  assert.match(read('src/api/authenticatedClient.ts'), /X-Organizacion-Empresa-Id/);
+  assert.match(client, /createAuthenticatedClient/);
+  assert.match(read('src/api/authenticatedClient.ts'), /_replay/);
   assert.match(client, /notifySessionExpired/);
 });
 

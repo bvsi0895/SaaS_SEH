@@ -2,6 +2,7 @@ export interface SessionSnapshot {
   accessToken: string | null;
   refreshToken: string | null;
   contextId: string | null;
+  contextGeneration: number;
   generation: number;
 }
 
@@ -17,10 +18,9 @@ export class SessionChangedError extends Error {
   }
 }
 
-export function sameSession(a: SessionSnapshot, b: SessionSnapshot) {
+export function sameAuthSession(a: SessionSnapshot, b: SessionSnapshot) {
   return a.generation === b.generation
-    && a.refreshToken === b.refreshToken
-    && a.contextId === b.contextId;
+    && a.refreshToken === b.refreshToken;
 }
 
 export function canReplayRequest(
@@ -30,14 +30,19 @@ export function canReplayRequest(
 ) {
   return requestSession.generation === currentSession.generation
     && requestSession.contextId === currentSession.contextId
+    && requestSession.contextGeneration === currentSession.contextGeneration
     && (currentSession.refreshToken === requestSession.refreshToken
       || currentSession.refreshToken === refreshed.refreshToken);
 }
 
-interface RefreshCoordinatorDependencies {
+export interface RefreshCoordinatorDependencies {
   readSession: () => SessionSnapshot | Promise<SessionSnapshot>;
   refresh: (refreshToken: string) => Promise<RefreshResult>;
-  persist: (result: RefreshResult) => Promise<void>;
+  persist: (result: RefreshResult, snapshot: SessionSnapshot) => Promise<boolean>;
+}
+
+export interface RefreshCoordinator {
+  refresh: (snapshot: SessionSnapshot) => Promise<RefreshResult>;
 }
 
 export function createRefreshCoordinator(dependencies: RefreshCoordinatorDependencies) {
@@ -47,18 +52,20 @@ export function createRefreshCoordinator(dependencies: RefreshCoordinatorDepende
     async refresh(snapshot: SessionSnapshot) {
       if (!snapshot.refreshToken) throw new SessionChangedError();
 
-      const key = `${snapshot.generation}:${snapshot.refreshToken}:${snapshot.contextId || ''}`;
+      // Refresh tokens belong to the authenticated identity, not to an operational context.
+      // Contexts therefore share one in-flight refresh and cannot consume a rotated token twice.
+      const key = `${snapshot.generation}:${snapshot.refreshToken}`;
       if (inFlight?.key === key) return inFlight.promise;
 
       const promise = (async () => {
         const before = await dependencies.readSession();
-        if (!sameSession(snapshot, before)) throw new SessionChangedError();
+        if (!sameAuthSession(snapshot, before)) throw new SessionChangedError();
 
         const result = await dependencies.refresh(snapshot.refreshToken as string);
         const after = await dependencies.readSession();
-        if (!sameSession(snapshot, after)) throw new SessionChangedError();
+        if (!sameAuthSession(snapshot, after)) throw new SessionChangedError();
 
-        await dependencies.persist(result);
+        if (!await dependencies.persist(result, snapshot)) throw new SessionChangedError();
         return result;
       })();
 
