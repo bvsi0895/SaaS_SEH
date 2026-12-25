@@ -12,12 +12,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { checklistsApi } from '../../src/api/checklists';
 import { inspeccionesApi } from '../../src/api/inspecciones';
+import { establecimientosApi } from '../../src/api/establecimientos';
 import Card from '../../src/components/Card';
 import Input from '../../src/components/Input';
 import Button from '../../src/components/Button';
 import Loading from '../../src/components/Loading';
 import { colors, spacing, fontSize, borderRadius } from '../../src/constants/theme';
-import type { Checklist } from '../../src/types';
+import type { Checklist, Establecimiento } from '../../src/types';
 
 const tipoColors: Record<string, string> = {
   SEGURIDAD: colors.primary,
@@ -32,12 +33,18 @@ export default function NuevaInspeccionScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [selectedChecklist, setSelectedChecklist] = useState<Checklist | null>(null);
+  const [selectedEstablecimiento, setSelectedEstablecimiento] = useState<Establecimiento | null>(null);
   const [sector, setSector] = useState('');
   const [descripcion, setDescripcion] = useState('');
 
   const { data: checklists, isLoading } = useQuery({
     queryKey: ['checklists', 'activos'],
     queryFn: checklistsApi.getActivos,
+  });
+
+  const { data: establecimientos, isLoading: establecimientosLoading } = useQuery({
+    queryKey: ['establecimientos'],
+    queryFn: establecimientosApi.getMine,
   });
 
   const createMutation = useMutation({
@@ -63,15 +70,20 @@ export default function NuevaInspeccionScreen() {
       Alert.alert('Error', 'Ingresa el sector o area');
       return;
     }
+    if (establecimientos && establecimientos.length > 0 && !selectedEstablecimiento) {
+      Alert.alert('Error', 'Selecciona el establecimiento');
+      return;
+    }
 
     createMutation.mutate({
       checklistId: selectedChecklist.id,
       sector: sector.trim(),
       descripcion: descripcion.trim() || undefined,
+      establecimientoId: selectedEstablecimiento?.id,
     });
   };
 
-  if (isLoading) {
+  if (isLoading || establecimientosLoading) {
     return <Loading fullScreen message="Cargando checklists..." />;
   }
 
@@ -85,6 +97,27 @@ export default function NuevaInspeccionScreen() {
         onChangeText={setSector}
         leftIcon="location-outline"
       />
+
+      {establecimientos && establecimientos.length > 0 && (
+        <>
+          <Text style={styles.sectionTitle}>Establecimiento</Text>
+          {establecimientos.map((establecimiento) => (
+            <TouchableOpacity
+              key={establecimiento.id}
+              style={[
+                styles.checklistCard,
+                selectedEstablecimiento?.id === establecimiento.id && styles.checklistSelected,
+              ]}
+              onPress={() => setSelectedEstablecimiento(establecimiento)}
+            >
+              <Text style={styles.checklistName}>{establecimiento.nombre}</Text>
+              {!!establecimiento.direccion && (
+                <Text style={styles.checklistDesc}>{establecimiento.direccion}</Text>
+              )}
+            </TouchableOpacity>
+          ))}
+        </>
+      )}
 
       {/* Descripcion */}
       <Text style={styles.sectionTitle}>Descripcion (opcional)</Text>

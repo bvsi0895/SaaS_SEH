@@ -5,11 +5,13 @@ import { useAuth } from '../../src/contexts/AuthContext';
 import Card from '../../src/components/Card';
 import Button from '../../src/components/Button';
 import { colors, spacing, fontSize, borderRadius } from '../../src/constants/theme';
+import type { Rol } from '../../src/types';
 
-const rolLabels = {
+const rolLabels: Record<Rol, string> = {
   ADMIN_EMPRESA: 'Administrador',
   SUPERVISOR: 'Supervisor',
   TECNICO: 'Tecnico',
+  ADMIN_SAAS: 'Administrador SaaS',
 };
 
 export default function PerfilScreen() {

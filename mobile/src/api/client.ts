@@ -1,7 +1,8 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import * as SecureStore from 'expo-secure-store';
+import { SESSION_KEYS, clearStoredSession, notifySessionExpired } from '../auth/session';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api';
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api').replace(/\/$/, '');
 
 export const apiClient = axios.create({
   baseURL: API_URL,
@@ -14,11 +15,11 @@ export const apiClient = axios.create({
 // Request interceptor
 apiClient.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
-    const token = await SecureStore.getItemAsync('accessToken');
+    const token = await SecureStore.getItemAsync(SESSION_KEYS.accessToken);
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    const contextId = await SecureStore.getItemAsync('activeOrganizacionEmpresaId');
+    const contextId = await SecureStore.getItemAsync(SESSION_KEYS.activeContextId);
     if (contextId && config.headers) {
       config.headers['X-Organizacion-Empresa-Id'] = contextId;
     }
@@ -26,6 +27,19 @@ apiClient.interceptors.request.use(
   },
   (error) => Promise.reject(error)
 );
+
+let refreshPromise: Promise<string> | null = null;
+
+async function refreshAccessToken(refreshToken: string) {
+  const response = await axios.post(`${API_URL}/auth/refresh`, { refreshToken });
+  const { accessToken, refreshToken: newRefreshToken } = response.data as {
+    accessToken: string;
+    refreshToken: string;
+  };
+  await SecureStore.setItemAsync(SESSION_KEYS.accessToken, accessToken);
+  await SecureStore.setItemAsync(SESSION_KEYS.refreshToken, newRefreshToken);
+  return accessToken;
+}
 
 // Response interceptor
 apiClient.interceptors.response.use(
@@ -36,16 +50,13 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
 
-      const refreshToken = await SecureStore.getItemAsync('refreshToken');
+      const refreshToken = await SecureStore.getItemAsync(SESSION_KEYS.refreshToken);
       if (refreshToken) {
         try {
-          const response = await axios.post(`${API_URL}/auth/refresh`, {
-            refreshToken,
+          refreshPromise ??= refreshAccessToken(refreshToken).finally(() => {
+            refreshPromise = null;
           });
-
-          const { accessToken, refreshToken: newRefreshToken } = response.data;
-          await SecureStore.setItemAsync('accessToken', accessToken);
-          await SecureStore.setItemAsync('refreshToken', newRefreshToken);
+          const accessToken = await refreshPromise;
 
           if (originalRequest.headers) {
             originalRequest.headers.Authorization = `Bearer ${accessToken}`;
@@ -53,9 +64,8 @@ apiClient.interceptors.response.use(
 
           return apiClient(originalRequest);
         } catch {
-          await SecureStore.deleteItemAsync('accessToken');
-          await SecureStore.deleteItemAsync('refreshToken');
-          await SecureStore.deleteItemAsync('activeOrganizacionEmpresaId');
+          await clearStoredSession();
+          notifySessionExpired();
           return Promise.reject(error);
         }
       }
