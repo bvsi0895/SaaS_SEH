@@ -19,7 +19,7 @@ import StatusBadge from '../../src/components/StatusBadge';
 import Loading from '../../src/components/Loading';
 import { colors, spacing, fontSize, borderRadius } from '../../src/constants/theme';
 import type { CumplimientoItem, InspeccionItem } from '../../src/types';
-import { canStartInspection } from '../../src/domain/mobileBehaviors';
+import { canStartInspection, startInspectionIfPending } from '../../src/domain/mobileBehaviors';
 
 const cumplimientoOptions: { value: CumplimientoItem; label: string; icon: string; color: string }[] = [
   { value: 'CUMPLE', label: 'Cumple', icon: 'checkmark-circle', color: colors.success },
@@ -80,7 +80,7 @@ export default function InspeccionDetailScreen() {
   });
 
   const iniciarMutation = useMutation({
-    mutationFn: () => inspeccionesApi.iniciar(id!),
+    mutationFn: () => startInspectionIfPending(inspeccion?.estado || 'COMPLETADA', () => inspeccionesApi.iniciar(id!)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['inspeccion', id] });
       queryClient.invalidateQueries({ queryKey: ['inspecciones'] });

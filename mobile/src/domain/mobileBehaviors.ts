@@ -16,3 +16,10 @@ export function hasRequiredEstablishment(establishmentId?: string | null): estab
 export function canStartInspection(state: EstadoInspeccion) {
   return state === 'PENDIENTE';
 }
+
+export async function startInspectionIfPending<T>(state: EstadoInspeccion, start: () => Promise<T>) {
+  if (!canStartInspection(state)) {
+    throw new Error('Sólo se pueden iniciar inspecciones pendientes');
+  }
+  return start();
+}
