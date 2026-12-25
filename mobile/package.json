@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:contracts": "node --test tests/contracts.test.mjs",
-    "test": "pnpm run typecheck && pnpm run test:contracts",
+    "test:behavior": "node --experimental-strip-types --test tests/behavior.test.ts",
+    "test": "pnpm run typecheck && pnpm run test:contracts && pnpm run test:behavior",
     "build:preview:android": "npx eas-cli build --profile preview --platform android"
   },
   "dependencies": {

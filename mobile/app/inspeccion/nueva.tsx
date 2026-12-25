@@ -19,6 +19,7 @@ import Button from '../../src/components/Button';
 import Loading from '../../src/components/Loading';
 import { colors, spacing, fontSize, borderRadius } from '../../src/constants/theme';
 import type { Checklist, Establecimiento } from '../../src/types';
+import { hasRequiredEstablishment } from '../../src/domain/mobileBehaviors';
 
 const tipoColors: Record<string, string> = {
   SEGURIDAD: colors.primary,
@@ -70,7 +71,7 @@ export default function NuevaInspeccionScreen() {
       Alert.alert('Error', 'Ingresa el sector o area');
       return;
     }
-    if (establecimientos && establecimientos.length > 0 && !selectedEstablecimiento) {
+    if (!hasRequiredEstablishment(selectedEstablecimiento?.id)) {
       Alert.alert('Error', 'Selecciona el establecimiento');
       return;
     }
@@ -79,7 +80,7 @@ export default function NuevaInspeccionScreen() {
       checklistId: selectedChecklist.id,
       sector: sector.trim(),
       descripcion: descripcion.trim() || undefined,
-      establecimientoId: selectedEstablecimiento?.id,
+      establecimientoId: selectedEstablecimiento.id,
     });
   };
 
@@ -179,7 +180,7 @@ export default function NuevaInspeccionScreen() {
         title="Iniciar Inspeccion"
         onPress={handleCreate}
         loading={createMutation.isPending}
-        disabled={!selectedChecklist || !sector.trim()}
+        disabled={!selectedChecklist || !sector.trim() || !hasRequiredEstablishment(selectedEstablecimiento?.id)}
         style={styles.createButton}
       />
     </ScrollView>

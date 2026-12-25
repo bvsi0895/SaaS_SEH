@@ -31,7 +31,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -39,6 +39,8 @@ jobs:
         run: pnpm --filter seh-mobile typecheck
       - name: Run mobile contracts
         run: pnpm --filter seh-mobile test:contracts
+      - name: Run mobile behavior tests
+        run: pnpm --filter seh-mobile test:behavior
       - name: Lint mobile
         run: pnpm --filter seh-mobile lint
       - name: Export Android bundle
