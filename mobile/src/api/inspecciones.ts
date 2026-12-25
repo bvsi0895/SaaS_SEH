@@ -5,6 +5,10 @@ export interface CreateInspeccionDto {
   checklistId: string;
   sector: string;
   descripcion?: string;
+  establecimientoId?: string;
+  ubicacionTexto?: string;
+  latitud?: number;
+  longitud?: number;
 }
 
 export const inspeccionesApi = {

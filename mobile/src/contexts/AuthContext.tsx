@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { authApi } from '../api/auth';
 import type { Usuario, LoginCredentials, ContextoAutorizado } from '../types';
 import { syncUserWithContext } from './contextRole';
+import { clearStoredSession, onSessionExpired, SESSION_KEYS } from '../auth/session';
+import { OperationalAccessError } from '../auth/errors';
 
 interface AuthContextType {
   user: Usuario | null;
@@ -27,7 +29,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadContexts = useCallback(async (userToSync: Usuario | null = null) => {
     const available = await authApi.getContexts();
-    const saved = await SecureStore.getItemAsync('activeOrganizacionEmpresaId');
+    if (!available.length) {
+      setContextos([]);
+      setActiveContextId(null);
+      throw new OperationalAccessError();
+    }
+    const saved = await SecureStore.getItemAsync(SESSION_KEYS.activeContextId);
     const selected = available.some((context) => context.organizacionEmpresaId === saved)
       ? saved
       : available[0]?.organizacionEmpresaId || null;
@@ -35,13 +42,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setContextos(available);
     setActiveContextId(selected);
     if (userToSync) setUser(syncUserWithContext(userToSync, selectedContext));
-    if (selected) await SecureStore.setItemAsync('activeOrganizacionEmpresaId', selected);
-    else await SecureStore.deleteItemAsync('activeOrganizacionEmpresaId');
+    if (selected) await SecureStore.setItemAsync(SESSION_KEYS.activeContextId, selected);
+    else await SecureStore.deleteItemAsync(SESSION_KEYS.activeContextId);
   }, []);
 
   const checkAuth = useCallback(async () => {
     try {
-      const token = await SecureStore.getItemAsync('accessToken');
+      const token = await SecureStore.getItemAsync(SESSION_KEYS.accessToken);
       if (!token) {
         setIsLoading(false);
         return;
@@ -50,9 +57,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const userData = await authApi.getProfile();
       await loadContexts(userData);
     } catch {
-      await SecureStore.deleteItemAsync('accessToken');
-      await SecureStore.deleteItemAsync('refreshToken');
-      await SecureStore.deleteItemAsync('activeOrganizacionEmpresaId');
+      await clearStoredSession();
+      setUser(null);
       setContextos([]);
       setActiveContextId(null);
     } finally {
@@ -64,11 +70,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkAuth();
   }, [checkAuth]);
 
+  useEffect(() => onSessionExpired(() => {
+    setUser(null);
+    setContextos([]);
+    setActiveContextId(null);
+    queryClient.clear();
+  }), [queryClient]);
+
   const login = async (credentials: LoginCredentials) => {
-    const response = await authApi.login(credentials);
-    await SecureStore.setItemAsync('accessToken', response.accessToken);
-    await SecureStore.setItemAsync('refreshToken', response.refreshToken);
-    await loadContexts(response.usuario);
+    try {
+      const response = await authApi.login(credentials);
+      await SecureStore.setItemAsync(SESSION_KEYS.accessToken, response.accessToken);
+      await SecureStore.setItemAsync(SESSION_KEYS.refreshToken, response.refreshToken);
+      await loadContexts(response.usuario);
+    } catch (error) {
+      await clearStoredSession();
+      setUser(null);
+      setContextos([]);
+      setActiveContextId(null);
+      throw error;
+    }
   };
 
   const logout = async () => {
@@ -77,9 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignorar errores de logout
     } finally {
-      await SecureStore.deleteItemAsync('accessToken');
-      await SecureStore.deleteItemAsync('refreshToken');
-      await SecureStore.deleteItemAsync('activeOrganizacionEmpresaId');
+      await clearStoredSession();
       setUser(null);
       setContextos([]);
       setActiveContextId(null);
@@ -91,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error('Contexto no autorizado');
     }
     const selectedContext = contextos.find((context) => context.organizacionEmpresaId === contextId);
-    await SecureStore.setItemAsync('activeOrganizacionEmpresaId', contextId);
+    await SecureStore.setItemAsync(SESSION_KEYS.activeContextId, contextId);
     setActiveContextId(contextId);
     setUser((currentUser) => syncUserWithContext(currentUser, selectedContext));
     queryClient.clear();
@@ -102,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
-        isAuthenticated: !!user,
+        isAuthenticated: !!user && !!activeContextId,
         isLoading,
         login,
         logout,
