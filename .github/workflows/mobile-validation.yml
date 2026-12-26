@@ -35,6 +35,10 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Verify React Native asset registry resolution
+        run: node -e "console.log(require.resolve('@react-native/assets-registry/registry.js', { paths: ['./mobile'] }))"
+      - name: Expo Doctor
+        run: pnpm dlx expo-doctor@1.21.9
       - name: Typecheck mobile
         run: pnpm --filter seh-mobile typecheck
       - name: Run mobile contracts
