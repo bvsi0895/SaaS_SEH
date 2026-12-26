@@ -5,6 +5,10 @@ export interface CreateInspeccionDto {
   checklistId: string;
   sector: string;
   descripcion?: string;
+  establecimientoId: string;
+  ubicacionTexto?: string;
+  latitud?: number;
+  longitud?: number;
 }
 
 export const inspeccionesApi = {
@@ -25,6 +29,11 @@ export const inspeccionesApi = {
 
   create: async (data: CreateInspeccionDto): Promise<Inspeccion> => {
     const response = await apiClient.post<Inspeccion>('/inspecciones', data);
+    return response.data;
+  },
+
+  iniciar: async (id: string): Promise<Inspeccion> => {
+    const response = await apiClient.post<Inspeccion>(`/inspecciones/${id}/iniciar`);
     return response.data;
   },
 
