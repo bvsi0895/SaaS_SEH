@@ -39,6 +39,7 @@ jobs:
         run: |
           node -e "console.log(require.resolve('@react-native/assets-registry/registry.js', { paths: ['./mobile'] }))"
       - name: Expo Doctor
+        working-directory: mobile
         run: pnpm dlx expo-doctor@1.21.9
       - name: Typecheck mobile
         run: pnpm --filter seh-mobile typecheck
