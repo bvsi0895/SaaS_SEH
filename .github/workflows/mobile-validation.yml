@@ -3,21 +3,21 @@ name: SEH Mobile validation
 on:
   pull_request:
     paths:
-      - 'mobile/**'
-      - 'docs/SEH_MOBILE_FASE1.md'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/mobile-validation.yml'
+      - "mobile/**"
+      - "docs/SEH_MOBILE_FASE1.md"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/mobile-validation.yml"
   push:
     branches:
       - feature/demo-online
-      - 'feat/mobile-*'
+      - "feat/mobile-*"
     paths:
-      - 'mobile/**'
-      - 'docs/SEH_MOBILE_FASE1.md'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/mobile-validation.yml'
+      - "mobile/**"
+      - "docs/SEH_MOBILE_FASE1.md"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/mobile-validation.yml"
 
 jobs:
   mobile:
@@ -36,7 +36,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Verify React Native asset registry resolution
-        run: node -e "console.log(require.resolve('@react-native/assets-registry/registry.js', { paths: ['./mobile'] }))"
+        run: |
+          node -e "console.log(require.resolve('@react-native/assets-registry/registry.js', { paths: ['./mobile'] }))"
       - name: Expo Doctor
         run: pnpm dlx expo-doctor@1.21.9
       - name: Typecheck mobile
