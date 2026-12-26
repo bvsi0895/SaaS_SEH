@@ -33,6 +33,11 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Verify React Native asset registry resolution
@@ -51,3 +56,15 @@ jobs:
         run: pnpm --filter seh-mobile lint
       - name: Export Android bundle
         run: pnpm --filter seh-mobile exec expo export --platform android
+      - name: Generate Android native project
+        working-directory: mobile
+        run: pnpm exec expo prebuild --platform android --no-install
+      - name: Make Gradle wrapper executable
+        working-directory: mobile/android
+        run: chmod +x gradlew
+      - name: Run Android Release JavaScript bundle task
+        working-directory: mobile/android
+        run: ./gradlew :app:createBundleReleaseJsAndAssets --no-daemon --stacktrace
+      - name: Compile Android Release APK
+        working-directory: mobile/android
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
