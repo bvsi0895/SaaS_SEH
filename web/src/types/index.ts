@@ -17,6 +17,66 @@ export type NivelRiesgo = 'BAJO' | 'MEDIO' | 'ALTO' | 'CRITICO';
 export type EstadoHallazgo = 'PENDIENTE' | 'EN_CORRECCION' | 'SOLUCIONADO';
 export type EstadoAccion = 'PENDIENTE' | 'EN_PROGRESO' | 'RESUELTA' | 'VENCIDA';
 
+export type TipoActividadTecnica =
+  | 'INSPECCION'
+  | 'CAPACITACION'
+  | 'INVESTIGACION_ACCIDENTE'
+  | 'SEGUIMIENTO'
+  | 'SIMULACRO'
+  | 'RELEVAMIENTO'
+  | 'REUNION'
+  | 'OTRA';
+export type EstadoActividadTecnica = 'PROGRAMADA' | 'EN_CURSO' | 'FINALIZADA' | 'CANCELADA';
+export type FuenteActividadTecnica = 'WEB' | 'MOVIL' | 'MOVIL_OFFLINE' | 'API';
+export type MomentoUbicacionActividad = 'INICIO' | 'FIN';
+
+export interface ActividadTecnicaUbicacion {
+  id: string;
+  momento: MomentoUbicacionActividad;
+  latitud: number | null;
+  longitud: number | null;
+  precisionMetros: number | null;
+  origen: 'GPS' | 'DISPOSITIVO' | 'NO_DISPONIBLE';
+  estadoVerificacion: 'NO_REGISTRADA' | 'PENDIENTE' | 'VERIFICADA' | 'NO_DISPONIBLE';
+  excepcion: string | null;
+  registradoEn: string;
+}
+
+export interface ActividadTecnicaEvidencia {
+  id: string;
+  tipo: 'FOTO' | 'DOCUMENTO' | 'AUDIO' | 'OTRO';
+  referencia: string;
+  descripcion: string | null;
+  creadoEn: string;
+}
+
+export interface ActividadTecnica {
+  id: string;
+  tipo: TipoActividadTecnica;
+  estado: EstadoActividadTecnica;
+  fechaProgramada: string | null;
+  inicio: string | null;
+  fin: string | null;
+  responsableSectorNombre: string | null;
+  responsableSectorCargo: string | null;
+  descripcion: string | null;
+  observaciones: string | null;
+  fuenteRegistro: FuenteActividadTecnica;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  establecimientoId: string;
+  tecnicoId: string;
+  creadoPorId: string;
+  inspeccionId: string | null;
+  establecimiento?: Pick<Establecimiento, 'id' | 'nombre' | 'codigo' | 'direccion'>;
+  tecnico?: Pick<Usuario, 'id' | 'nombre' | 'apellido' | 'email'>;
+  creadoPor?: Pick<Usuario, 'id' | 'nombre' | 'apellido' | 'email'>;
+  inspeccion?: Pick<Inspeccion, 'id' | 'estado' | 'fechaHoraInicio' | 'fechaHoraFin'> | null;
+  ubicaciones: ActividadTecnicaUbicacion[];
+  evidencias: ActividadTecnicaEvidencia[];
+}
+
 // Entities
 export interface Usuario {
   id: string;

@@ -24,6 +24,9 @@ import AdministracionPage from './pages/administracion/AdministracionPage';
 import SaasAdminPage from './pages/saas-admin/SaasAdminPage';
 import PasswordRecoveryRequestPage from './pages/auth/PasswordRecoveryRequestPage';
 import PasswordRecoveryResetPage from './pages/auth/PasswordRecoveryResetPage';
+import ActividadesPage from './pages/actividades/ActividadesPage';
+import NuevaActividadPage from './pages/actividades/NuevaActividadPage';
+import ActividadDetailPage from './pages/actividades/ActividadDetailPage';
 
 function PrivateRoute({ children, allowGlobalSaas = false }: { children: React.ReactNode; allowGlobalSaas?: boolean }) {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -107,6 +110,9 @@ export default function App() {
         <Route path="hallazgos/:id" element={<HallazgoDetailPage />} />
         <Route path="acciones" element={<AccionesPage />} />
         <Route path="acciones/:id" element={<AccionDetailPage />} />
+        <Route path="actividades" element={<ActividadesPage />} />
+        <Route path="actividades/nueva" element={<NuevaActividadPage />} />
+        <Route path="actividades/:id" element={<ActividadDetailPage />} />
         <Route path="usuarios" element={<UsuariosPage />} />
         <Route path="administracion" element={<AdministracionPage />} />
         <Route path="perfil" element={<PerfilPage />} />

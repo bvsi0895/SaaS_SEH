@@ -94,6 +94,8 @@ export const riskColors = {
 };
 
 export const statusColors = {
+  PROGRAMADA: '#757575',
+  EN_CURSO: '#1976d2',
   PENDIENTE: '#9e9e9e',
   EN_PROGRESO: '#1976d2',
   COMPLETADA: '#2e7d32',

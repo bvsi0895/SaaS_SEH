@@ -28,6 +28,7 @@ import {
   Checklist as ChecklistIcon,
   Warning as HallazgosIcon,
   Build as AccionesIcon,
+  EventNote as ActividadesIcon,
   People as UsuariosIcon,
   Business as AdministracionIcon,
   Person as PersonIcon,
@@ -48,6 +49,7 @@ const menuItems = [
   { text: 'Checklists', icon: <ChecklistIcon />, path: '/checklists' },
   { text: 'Hallazgos', icon: <HallazgosIcon />, path: '/hallazgos' },
   { text: 'Acciones Correctivas', icon: <AccionesIcon />, path: '/acciones' },
+  { text: 'Visitas y actividades técnicas', icon: <ActividadesIcon />, path: '/actividades' },
 ];
 
 const adminMenuItems = [
