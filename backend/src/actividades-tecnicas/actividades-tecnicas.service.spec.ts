@@ -198,6 +198,53 @@ describe("ActividadesTecnicasService", () => {
     expect(prisma.actividadTecnica.findMany).toHaveBeenCalledTimes(1);
   });
 
+  it("incluye una visita programada aunque todavía no tenga fecha de inicio", async () => {
+    const { service, prisma } = makeService();
+    const scheduled = {
+      ...activity,
+      fechaProgramada: new Date("2026-12-20T13:00:00.000Z"),
+      inicio: null,
+      fin: null,
+    };
+    prisma.actividadTecnica.findMany.mockResolvedValue([scheduled]);
+
+    const result = await service.list(
+      {
+        fechaDesde: new Date("2026-12-20T03:00:00.000Z"),
+        fechaHasta: new Date("2026-12-21T02:59:59.999Z"),
+      },
+      context,
+    );
+
+    expect(result).toEqual([scheduled]);
+    expect(prisma.actividadTecnica.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [
+            {
+              fechaProgramada: {
+                gte: new Date("2026-12-20T03:00:00.000Z"),
+                lte: new Date("2026-12-21T02:59:59.999Z"),
+              },
+            },
+            {
+              inicio: {
+                gte: new Date("2026-12-20T03:00:00.000Z"),
+                lte: new Date("2026-12-21T02:59:59.999Z"),
+              },
+            },
+            {
+              fin: {
+                gte: new Date("2026-12-20T03:00:00.000Z"),
+                lte: new Date("2026-12-21T02:59:59.999Z"),
+              },
+            },
+          ],
+        }),
+      }),
+    );
+  });
+
   it("no cancela si el estado persistido ya cambió a finalizado", async () => {
     const { service, prisma } = makeService();
     prisma.actividadTecnica.findFirst.mockResolvedValue({

@@ -429,6 +429,12 @@ export class ActividadesTecnicasService {
       : establishmentScope
         ? { establecimientoId: { in: establishmentScope } }
         : {};
+    const dateRange = filters.fechaDesde || filters.fechaHasta
+      ? {
+          ...(filters.fechaDesde ? { gte: filters.fechaDesde } : {}),
+          ...(filters.fechaHasta ? { lte: filters.fechaHasta } : {}),
+        }
+      : undefined;
     return this.prisma.actividadTecnica.findMany({
       where: {
         organizacionId: context.organizacionId,
@@ -438,12 +444,13 @@ export class ActividadesTecnicasService {
         ...(filters.estado ? { estado: filters.estado } : {}),
         ...(filters.tipo ? { tipo: filters.tipo } : {}),
         ...establishmentFilter,
-        ...(filters.fechaDesde || filters.fechaHasta
+        ...(dateRange
           ? {
-              inicio: {
-                ...(filters.fechaDesde ? { gte: filters.fechaDesde } : {}),
-                ...(filters.fechaHasta ? { lte: filters.fechaHasta } : {}),
-              },
+              OR: [
+                { fechaProgramada: dateRange },
+                { inicio: dateRange },
+                { fin: dateRange },
+              ],
             }
           : {}),
       },
