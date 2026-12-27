@@ -23,3 +23,17 @@ export async function startInspectionIfPending<T>(state: EstadoInspeccion, start
   }
   return start();
 }
+
+export function serializeScheduledDate(value: Date) {
+  return value.toISOString();
+}
+
+export function formatScheduledDate(value?: string | Date | null) {
+  if (!value) return 'Sin fecha programada';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Fecha inválida';
+  return new Intl.DateTimeFormat('es-AR', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+}

@@ -52,6 +52,16 @@ test('las capacidades operativas se conectan a endpoints existentes del backend'
   assert.match(inspections, /establecimientoId: string/);
 });
 
+test('las visitas mobile permiten seleccionar fecha/hora y capturar evidencia', () => {
+  const createActivity = read('app/actividad/nueva.tsx');
+  const detail = read('app/actividad/[id].tsx');
+  assert.match(createActivity, /@react-native-community\/datetimepicker/);
+  assert.match(createActivity, /fechaProgramada: scheduledAt/);
+  assert.match(detail, /launchCameraAsync/);
+  assert.match(detail, /launchImageLibraryAsync/);
+  assert.match(detail, /Fecha programada/);
+});
+
 test('no se versionan artefactos de firma ni credenciales', () => {
   const gitignore = read('../.gitignore');
   assert.match(gitignore, /\*\.jks/);

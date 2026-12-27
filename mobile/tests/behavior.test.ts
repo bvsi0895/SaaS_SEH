@@ -15,6 +15,8 @@ import {
   createIdempotencyKeyFactory,
   hasRequiredEstablishment,
   startInspectionIfPending,
+  formatScheduledDate,
+  serializeScheduledDate,
 } from '../src/domain/mobileBehaviors.ts';
 
 function session(overrides: Partial<SessionSnapshot> = {}): SessionSnapshot {
@@ -40,6 +42,13 @@ test('la validación de inspección exige establecimiento y permite iniciar pend
   assert.equal(hasRequiredEstablishment('est-1'), true);
   assert.equal(canStartInspection('PENDIENTE'), true);
   assert.equal(canStartInspection('EN_PROGRESO'), false);
+});
+
+test('serializa y presenta la fecha programada de forma estable', () => {
+  const date = new Date('2027-01-31T15:45:00.000Z');
+  assert.equal(serializeScheduledDate(date), '2027-01-31T15:45:00.000Z');
+  assert.match(formatScheduledDate(date), /2027/);
+  assert.match(formatScheduledDate(null), /Sin fecha/);
 });
 
 test('el inicio de una inspección pendiente invoca la operación real una sola vez', async () => {
