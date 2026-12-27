@@ -209,6 +209,7 @@ export default function MainLayout() {
         sx={{
           width: { md: `calc(100% - ${drawerOpen ? DRAWER_WIDTH : 0}px)` },
           ml: { md: `${drawerOpen ? DRAWER_WIDTH : 0}px` },
+          zIndex: (currentTheme) => currentTheme.zIndex.drawer + 1,
           transition: theme.transitions.create(['width', 'margin'], {
             easing: theme.transitions.easing.sharp,
             duration: theme.transitions.duration.leavingScreen,
@@ -220,6 +221,8 @@ export default function MainLayout() {
             color="inherit"
             edge="start"
             onClick={handleDrawerToggle}
+            aria-label={drawerOpen ? 'Cerrar menú lateral' : 'Abrir menú lateral'}
+            aria-expanded={drawerOpen}
             sx={{ mr: 2 }}
           >
             <MenuIcon />
@@ -281,11 +284,20 @@ export default function MainLayout() {
         open={drawerOpen}
         onClose={handleDrawerToggle}
         sx={{
-          width: DRAWER_WIDTH,
+          width: { md: drawerOpen ? DRAWER_WIDTH : 0 },
           flexShrink: 0,
+          transition: theme.transitions.create('width', {
+            easing: theme.transitions.easing.sharp,
+            duration: theme.transitions.duration.leavingScreen,
+          }),
           '& .MuiDrawer-paper': {
             width: DRAWER_WIDTH,
             boxSizing: 'border-box',
+            overflowX: 'hidden',
+            transition: theme.transitions.create('transform', {
+              easing: theme.transitions.easing.sharp,
+              duration: theme.transitions.duration.leavingScreen,
+            }),
           },
         }}
       >
@@ -296,10 +308,11 @@ export default function MainLayout() {
         component="main"
         sx={{
           flexGrow: 1,
-          p: 3,
+          minWidth: 0,
+          p: { xs: 2, md: 3 },
           width: { md: `calc(100% - ${drawerOpen ? DRAWER_WIDTH : 0}px)` },
           ml: { md: 0 },
-          mt: '64px',
+          mt: { xs: '56px', sm: '64px' },
           transition: theme.transitions.create(['width', 'margin'], {
             easing: theme.transitions.easing.sharp,
             duration: theme.transitions.duration.leavingScreen,
