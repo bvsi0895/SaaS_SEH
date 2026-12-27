@@ -67,4 +67,14 @@ export const actividadesApi = {
     const response = await apiClient.post<ActividadEvidencia>(`/actividades-tecnicas/${id}/evidencias`, data);
     return response.data;
   },
+
+  uploadEvidencePhoto: async (id: string, uri: string, descripcion?: string): Promise<ActividadEvidencia> => {
+    const formData = new FormData();
+    formData.append('file', { uri, name: `actividad-${Date.now()}.jpg`, type: 'image/jpeg' } as any);
+    if (descripcion?.trim()) formData.append('descripcion', descripcion.trim());
+    const response = await apiClient.post<ActividadEvidencia>(`/actividades-tecnicas/${id}/evidencias/foto`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  },
 };

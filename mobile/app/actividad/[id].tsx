@@ -18,7 +18,6 @@ export default function ActividadDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [evidenceReference, setEvidenceReference] = useState('');
   const [evidenceDescription, setEvidenceDescription] = useState('');
   const [capturedEvidenceUri, setCapturedEvidenceUri] = useState<string | null>(null);
   const query = useQuery({ queryKey: ['actividad-tecnica', id], queryFn: () => actividadesApi.getById(id!), enabled: !!id });
@@ -36,13 +35,9 @@ export default function ActividadDetailScreen() {
     onError: (error: any) => Alert.alert('Error', error.response?.data?.message || 'No se pudo actualizar la actividad'),
   });
   const evidence = useMutation({
-    mutationFn: () => actividadesApi.addEvidence(id!, {
-      tipo: 'FOTO',
-      referencia: evidenceReference.trim(),
-      descripcion: evidenceDescription.trim() || undefined,
-    }),
-    onSuccess: () => { setEvidenceReference(''); setEvidenceDescription(''); refresh(); },
-    onError: (error: any) => Alert.alert('Error', error.response?.data?.message || 'La referencia no es válida'),
+    mutationFn: () => actividadesApi.uploadEvidencePhoto(id!, capturedEvidenceUri!, evidenceDescription),
+    onSuccess: () => { setCapturedEvidenceUri(null); setEvidenceDescription(''); refresh(); },
+    onError: (error: any) => Alert.alert('Error', error.response?.data?.message || 'No se pudo cargar la fotografía'),
   });
 
   const captureEvidence = async (source: 'camera' | 'gallery') => {
@@ -84,7 +79,7 @@ export default function ActividadDetailScreen() {
 
       <Card style={styles.evidenceCard}>
         <Text style={styles.sectionTitle}>Evidencia fotográfica autorizada</Text>
-        <Text style={styles.help}>Capturá una foto y luego indicá la referencia interna emitida por el mecanismo de carga autorizado.</Text>
+        <Text style={styles.help}>La fotografía se optimiza y registra mediante el mecanismo autorizado de evidencias.</Text>
         <View style={styles.captureActions}>
           <Button title="Tomar foto" variant="outline" onPress={() => captureEvidence('camera')} icon={<Ionicons name="camera" size={18} color={colors.primary} />} style={styles.captureButton} />
           <Button title="Galería" variant="outline" onPress={() => captureEvidence('gallery')} icon={<Ionicons name="images" size={18} color={colors.primary} />} style={styles.captureButton} />
@@ -98,9 +93,8 @@ export default function ActividadDetailScreen() {
             <Text style={styles.previewCaption}>Evidencia capturada en el dispositivo</Text>
           </View>
         )}
-        <Input label="Referencia interna" value={evidenceReference} onChangeText={setEvidenceReference} placeholder="/uploads/... o /api/..." autoCapitalize="none" />
         <Input label="Descripción (opcional)" value={evidenceDescription} onChangeText={setEvidenceDescription} placeholder="Qué documenta la evidencia" />
-        <Button title="Registrar referencia" onPress={() => evidence.mutate()} loading={evidence.isPending} disabled={!evidenceReference.trim()} />
+        <Button title="Cargar fotografía" onPress={() => evidence.mutate()} loading={evidence.isPending} disabled={!capturedEvidenceUri} />
       </Card>
 
       {!!activity.evidencias?.length && <Card><Text style={styles.sectionTitle}>Evidencias registradas</Text>{activity.evidencias.map((item) => <Text key={item.id} style={styles.evidenceItem}>{item.tipo}: {item.referencia}</Text>)}</Card>}

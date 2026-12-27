@@ -59,6 +59,8 @@ test('las visitas mobile permiten seleccionar fecha/hora y capturar evidencia', 
   assert.match(createActivity, /fechaProgramada: scheduledAt/);
   assert.match(detail, /launchCameraAsync/);
   assert.match(detail, /launchImageLibraryAsync/);
+  assert.match(detail, /uploadEvidencePhoto/);
+  assert.doesNotMatch(detail, /Referencia interna/);
   assert.match(detail, /Fecha programada/);
 });
 

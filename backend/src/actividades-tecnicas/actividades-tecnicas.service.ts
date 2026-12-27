@@ -5,6 +5,10 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 import {
   EstadoActividadTecnica,
   EstadoRelacionEmpresa,
@@ -649,6 +653,42 @@ export class ActividadesTecnicasService {
         descripcion: dto.descripcion,
       },
     });
+  }
+
+  async addEvidencePhoto(
+    id: string,
+    file: { buffer: Buffer; originalname: string; mimetype: string },
+    descripcion: string | undefined,
+    context: ActivityContext,
+  ) {
+    const activity = await this.getActivity(id, context);
+    await this.assertCanChange(activity, context);
+    if (activity.estado === EstadoActividadTecnica.CANCELADA) throw new ConflictException("No se pueden agregar evidencias a una actividad cancelada");
+    let optimized: Buffer;
+    try {
+      optimized = await sharp(file.buffer, { limitInputPixels: 40_000_000, failOn: "warning" })
+        .rotate()
+        .resize({ width: 1920, height: 1920, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 82 })
+        .toBuffer();
+    } catch {
+      throw new BadRequestException("La imagen está corrupta o supera los límites permitidos");
+    }
+    const filename = `${id}-${randomUUID()}.webp`;
+    const uploadDir = join(process.cwd(), process.env.UPLOAD_DIR || "./uploads", "actividades-tecnicas");
+    await mkdir(uploadDir, { recursive: true });
+    const filePath = join(uploadDir, filename);
+    await writeFile(filePath, optimized, { flag: "wx" });
+    try {
+      return await this.addEvidence(id, {
+        tipo: "FOTO",
+        referencia: `/api/actividades-tecnicas/${id}/evidencias/${filename}`,
+        descripcion,
+      }, context);
+    } catch (error) {
+      await unlink(filePath).catch(() => undefined);
+      throw error;
+    }
   }
 }
 
