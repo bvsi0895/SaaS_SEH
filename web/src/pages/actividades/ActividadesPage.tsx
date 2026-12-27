@@ -251,9 +251,7 @@ export default function ActividadesPage() {
                 disabled={establishments.isLoading}
               >
                 <MenuItem value="">Todos</MenuItem>
-                {establishments.data
-                  ?.filter((item) => item.activo)
-                  .map((item) => (
+                {establishments.data?.map((item) => (
                     <MenuItem key={item.id} value={item.id}>
                       {item.nombre}
                       {item.codigo ? ` · ${item.codigo}` : ""}

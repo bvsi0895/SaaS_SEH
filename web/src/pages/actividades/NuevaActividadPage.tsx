@@ -182,9 +182,7 @@ export default function NuevaActividadPage() {
                   }
                   disabled={establishments.isLoading}
                 >
-                  {establishments.data
-                    ?.filter((item) => item.activo)
-                    .map((item) => (
+                  {establishments.data?.map((item) => (
                       <MenuItem key={item.id} value={item.id}>
                         {item.nombre}
                         {item.codigo ? ` · ${item.codigo}` : ""}
