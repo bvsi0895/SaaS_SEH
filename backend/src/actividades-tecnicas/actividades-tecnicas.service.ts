@@ -17,6 +17,7 @@ import {
 } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { TenancyService } from "../tenancy/tenancy.service";
+import { isWithinPerimeter } from "../common/location/perimeter";
 import {
   AddEvidenciaActividadDto,
   CreateActividadTecnicaDto,
@@ -285,7 +286,7 @@ export class ActividadesTecnicasService {
         longitud: location.longitud,
         precisionMetros: location.precisionMetros,
         origen: OrigenUbicacionActividad.GPS,
-        estadoVerificacion: "PENDIENTE" as const,
+        estadoVerificacion: "PENDIENTE" as "PENDIENTE" | "VERIFICADA" | "FUERA_DE_PERIMETRO",
         excepcion: null,
       };
     }
@@ -315,6 +316,16 @@ export class ActividadesTecnicasService {
   ) {
     const data = this.locationData(location, required);
     if (!data) return;
+    if (data.origen === OrigenUbicacionActividad.GPS) {
+      const activity = typeof (tx.actividadTecnica as any).findUnique === 'function'
+        ? await tx.actividadTecnica.findUnique({
+          where: { id: actividadId },
+          select: { establecimiento: { select: { latitud: true, longitud: true, radioMetros: true } } },
+        })
+        : null;
+      const inside = isWithinPerimeter(data.latitud!, data.longitud!, activity?.establecimiento?.latitud, activity?.establecimiento?.longitud, activity?.establecimiento?.radioMetros);
+      if (inside !== null) data.estadoVerificacion = inside ? "VERIFICADA" : "FUERA_DE_PERIMETRO";
+    }
     await tx.actividadTecnicaUbicacion.upsert({
       where: { actividadId_momento: { actividadId, momento } },
       create: { actividadId, momento, ...data },

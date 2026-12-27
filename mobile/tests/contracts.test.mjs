@@ -62,6 +62,17 @@ test('las visitas mobile permiten seleccionar fecha/hora y capturar evidencia', 
   assert.match(detail, /Fecha programada/);
 });
 
+test('inspecciones y actividades capturan ubicación al iniciar y finalizar', () => {
+  const inspection = read('app/inspeccion/[id].tsx');
+  const inspectionApi = read('src/api/inspecciones.ts');
+  const location = read('src/api/location.ts');
+  assert.match(inspection, /captureActivityLocation/);
+  assert.match(inspectionApi, /iniciar: async \(id: string, location/);
+  assert.match(inspectionApi, /\.\.\.location/);
+  assert.match(location, /requestForegroundPermissionsAsync/);
+  assert.match(location, /excepcion/);
+});
+
 test('no se versionan artefactos de firma ni credenciales', () => {
   const gitignore = read('../.gitignore');
   assert.match(gitignore, /\*\.jks/);

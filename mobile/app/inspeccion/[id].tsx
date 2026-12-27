@@ -13,6 +13,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { inspeccionesApi } from '../../src/api/inspecciones';
+import { captureActivityLocation } from '../../src/api/location';
 import Card from '../../src/components/Card';
 import Button from '../../src/components/Button';
 import StatusBadge from '../../src/components/StatusBadge';
@@ -67,7 +68,7 @@ export default function InspeccionDetailScreen() {
   });
 
   const finalizarMutation = useMutation({
-    mutationFn: () => inspeccionesApi.finalizar(id!, observacionesFinal),
+    mutationFn: async () => inspeccionesApi.finalizar(id!, observacionesFinal, await captureActivityLocation()),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['inspeccion', id] });
       queryClient.invalidateQueries({ queryKey: ['inspecciones'] });
@@ -80,7 +81,7 @@ export default function InspeccionDetailScreen() {
   });
 
   const iniciarMutation = useMutation({
-    mutationFn: () => startInspectionIfPending(inspeccion?.estado || 'COMPLETADA', () => inspeccionesApi.iniciar(id!)),
+    mutationFn: () => startInspectionIfPending(inspeccion?.estado || 'COMPLETADA', async () => inspeccionesApi.iniciar(id!, await captureActivityLocation())),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['inspeccion', id] });
       queryClient.invalidateQueries({ queryKey: ['inspecciones'] });

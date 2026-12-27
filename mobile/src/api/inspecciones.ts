@@ -1,5 +1,6 @@
 import apiClient from './client';
 import type { Inspeccion, InspeccionItem, CumplimientoItem } from '../types';
+import type { ActivityLocation } from './actividades';
 
 export interface CreateInspeccionDto {
   checklistId: string;
@@ -32,8 +33,8 @@ export const inspeccionesApi = {
     return response.data;
   },
 
-  iniciar: async (id: string): Promise<Inspeccion> => {
-    const response = await apiClient.post<Inspeccion>(`/inspecciones/${id}/iniciar`);
+  iniciar: async (id: string, location: ActivityLocation): Promise<Inspeccion> => {
+    const response = await apiClient.post<Inspeccion>(`/inspecciones/${id}/iniciar`, location);
     return response.data;
   },
 
@@ -49,9 +50,10 @@ export const inspeccionesApi = {
     return response.data;
   },
 
-  finalizar: async (id: string, observaciones?: string): Promise<Inspeccion> => {
+  finalizar: async (id: string, observaciones?: string, location?: ActivityLocation): Promise<Inspeccion> => {
     const response = await apiClient.post<Inspeccion>(`/inspecciones/${id}/finalizar`, {
       observaciones,
+      ...location,
     });
     return response.data;
   },

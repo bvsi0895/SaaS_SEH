@@ -22,6 +22,7 @@ import {
 } from "@mui/material";
 import PageHeader from "../../components/common/PageHeader";
 import StatusChip from "../../components/common/StatusChip";
+import LocationMap from "../../components/common/LocationMap";
 import {
   actividadesApi,
   type UbicacionActividadDto,
@@ -327,6 +328,10 @@ export default function ActividadDetailPage() {
                   ))}
                 </List>
               )}
+              {(() => {
+                const latest = [...item.ubicaciones].reverse().find((location) => location.latitud !== null && location.longitud !== null);
+                return latest ? <LocationMap latitude={latest.latitud} longitude={latest.longitud} title="Última ubicación registrada" /> : null;
+              })()}
             </CardContent>
           </Card>
           <Card sx={{ mt: 3 }}>

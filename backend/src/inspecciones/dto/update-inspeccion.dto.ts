@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsEnum, MinLength } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsLatitude, IsLongitude, IsNumber, Length, Max, Min, MinLength } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { EstadoInspeccion } from '@prisma/client';
 
@@ -37,4 +37,9 @@ export class FinalizarInspeccionDto {
   @IsOptional()
   @IsString()
   observaciones?: string;
+
+  @IsOptional() @IsNumber() @IsLatitude() latitud?: number;
+  @IsOptional() @IsNumber() @IsLongitude() longitud?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(100000) precisionMetros?: number;
+  @IsOptional() @IsString() @Length(1, 500) excepcion?: string;
 }

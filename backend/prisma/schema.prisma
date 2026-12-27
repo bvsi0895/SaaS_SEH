@@ -163,6 +163,7 @@ enum EstadoVerificacionUbicacion {
   PENDIENTE
   VERIFICADA
   NO_DISPONIBLE
+  FUERA_DE_PERIMETRO
 }
 
 enum FuenteActividadTecnica {
@@ -352,6 +353,18 @@ model Inspeccion {
   ubicacionTexto String?
   latitud        Float?
   longitud       Float?
+  inicioLatitud Float?
+  inicioLongitud Float?
+  inicioPrecisionMetros Float?
+  inicioUbicacionRegistradaEn DateTime?
+  inicioUbicacionExcepcion String?
+  inicioEstadoVerificacion EstadoVerificacionUbicacion?
+  finLatitud Float?
+  finLongitud Float?
+  finPrecisionMetros Float?
+  finUbicacionRegistradaEn DateTime?
+  finUbicacionExcepcion String?
+  finEstadoVerificacion EstadoVerificacionUbicacion?
 
   // Observaciones generales
   observaciones String?
@@ -710,6 +723,9 @@ model Establecimiento {
   direccion    String?
   sectores     String?
   activo       Boolean                 @default(true)
+  latitud      Float?
+  longitud     Float?
+  radioMetros  Float?
   empresa      Empresa                 @relation(fields: [empresaId], references: [id])
   accesos      AccesoEstablecimiento[]
   inspecciones Inspeccion[]

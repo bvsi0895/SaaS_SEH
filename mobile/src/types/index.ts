@@ -81,6 +81,18 @@ export interface Inspeccion {
   estado: EstadoInspeccion;
   fechaHoraInicio: string;
   fechaHoraFin?: string;
+  inicioLatitud?: number | null;
+  inicioLongitud?: number | null;
+  inicioPrecisionMetros?: number | null;
+  inicioUbicacionRegistradaEn?: string | null;
+  inicioUbicacionExcepcion?: string | null;
+  inicioEstadoVerificacion?: string | null;
+  finLatitud?: number | null;
+  finLongitud?: number | null;
+  finPrecisionMetros?: number | null;
+  finUbicacionRegistradaEn?: string | null;
+  finUbicacionExcepcion?: string | null;
+  finEstadoVerificacion?: string | null;
   observaciones?: string;
   usuario?: Usuario;
   checklist?: Checklist;
@@ -138,6 +150,9 @@ export interface Establecimiento {
   nombre: string;
   codigo?: string;
   direccion?: string;
+  latitud?: number | null;
+  longitud?: number | null;
+  radioMetros?: number | null;
 }
 
 export interface ActividadTecnica {
