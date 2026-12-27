@@ -345,6 +345,30 @@ async function main() {
     );
     assert.equal(secondary.establecimientoId, ids.establecimientoSecundario);
 
+    const scheduledWithoutStart = await service.create(
+      {
+        tipo: TipoActividadTecnica.RELEVAMIENTO,
+        establecimientoId: ids.establecimiento,
+        fechaProgramada: "2026-12-20T13:00:00.000Z",
+        idempotencyKey: "technical-visit-scheduled-without-start",
+      },
+      contextA,
+    );
+    assert.equal(scheduledWithoutStart.estado, EstadoActividadTecnica.PROGRAMADA);
+    assert.equal(scheduledWithoutStart.inicio, null);
+    assert.equal(scheduledWithoutStart.fin, null);
+    const scheduledInRange = await service.list(
+      {
+        fechaDesde: new Date("2026-12-20T03:00:00.000Z"),
+        fechaHasta: new Date("2026-12-21T02:59:59.999Z"),
+      },
+      contextA,
+    );
+    assert.ok(
+      scheduledInRange.some((item) => item.id === scheduledWithoutStart.id),
+      "una visita programada debe aparecer aunque aún no tenga inicio",
+    );
+
     await assert.rejects(
       service.create(
         {
