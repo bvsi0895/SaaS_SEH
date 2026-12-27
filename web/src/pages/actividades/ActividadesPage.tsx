@@ -62,9 +62,11 @@ export default function ActividadesPage() {
   const [establecimientoId, setEstablecimientoId] = useState("");
   const [fechaDesde, setFechaDesde] = useState("");
   const [fechaHasta, setFechaHasta] = useState("");
+  const [filtersContextId, setFiltersContextId] = useState(activeContextId);
   const isTechnician = user?.rol === "TECNICO";
 
   useEffect(() => {
+    setFiltersContextId(activeContextId);
     setEstado("");
     setTipo("");
     setTecnicoId(isTechnician ? user?.id || "" : "");
@@ -96,6 +98,7 @@ export default function ActividadesPage() {
       establecimientoId,
       fechaDesde,
       fechaHasta,
+      filtersContextId,
     ],
     queryFn: () => {
       const range = operationalDateRange(fechaDesde, fechaHasta);
@@ -107,7 +110,7 @@ export default function ActividadesPage() {
         ...range,
       });
     },
-    enabled: !!activeContextId,
+    enabled: !!activeContextId && filtersContextId === activeContextId,
   });
 
   const clearFilters = () => {

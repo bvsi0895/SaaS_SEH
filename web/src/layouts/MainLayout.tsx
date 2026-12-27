@@ -308,7 +308,7 @@ export default function MainLayout() {
           minHeight: 'calc(100vh - 64px)',
         }}
       >
-        <Outlet key={activeContextId || 'no-context'} />
+        <Outlet />
       </Box>
     </Box>
   );
