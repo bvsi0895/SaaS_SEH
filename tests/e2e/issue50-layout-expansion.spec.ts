@@ -22,5 +22,5 @@ test('el contenido se expande al ocultar el menú sin desmontar la pantalla', as
   await expect(main).toBeVisible();
   const closedWidth = (await main.boundingBox())?.width || 0;
   expect(closedWidth).toBeGreaterThan(openWidth);
-  await expect(page.getByLabel('Descripción (opcional)')).toBeVisible();
+  await expect(page.getByLabel('Descripción')).toBeVisible();
 });
