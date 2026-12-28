@@ -16,7 +16,7 @@ test('al alternar el menú conserva el formulario y ajusta el contenido', async 
   });
 
   await page.goto('/actividades/nueva');
-  const description = page.getByLabel('Descripción (opcional)');
+  const description = page.getByLabel('Descripción');
   await description.fill('Borrador que no debe perderse');
   const menu = page.getByRole('button', { name: /menú lateral/ });
   const initialExpanded = await menu.getAttribute('aria-expanded');

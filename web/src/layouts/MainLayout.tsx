@@ -309,6 +309,9 @@ export default function MainLayout() {
         sx={{
           flexGrow: 1,
           minWidth: 0,
+          boxSizing: 'border-box',
+          overflowX: 'hidden',
+          maxWidth: { md: '100vw' },
           p: { xs: 2, md: 3 },
           width: { md: `calc(100% - ${drawerOpen ? DRAWER_WIDTH : 0}px)` },
           ml: { md: 0 },
