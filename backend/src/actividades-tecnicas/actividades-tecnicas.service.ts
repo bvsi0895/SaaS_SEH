@@ -8,7 +8,7 @@ import {
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import sharp from "sharp";
+const sharp = require("sharp") as any;
 import {
   EstadoActividadTecnica,
   EstadoRelacionEmpresa,
