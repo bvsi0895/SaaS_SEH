@@ -34,9 +34,11 @@ import { getQueryScope, invalidateActionQueries, invalidateFindingQueries, query
 import { usuariosApi } from '../../api/usuarios';
 import PageHeader from '../../components/common/PageHeader';
 import StatusChip from '../../components/common/StatusChip';
+import LocationMapDialog from '../../components/common/LocationMapDialog';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { DatePicker } from '@mui/x-date-pickers';
+import { getDisplayedLocation, getLegacyLocationCoordinates } from '../../utils/locationDisplay';
 
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -234,6 +236,9 @@ export default function HallazgoDetailPage() {
   const correctiveActions = hallazgo.accionesCorrectivas || [];
   const hasCorrectiveActions = correctiveActions.length > 0;
   const allActionsResolved = hasCorrectiveActions && correctiveActions.every((accion) => accion.estado === 'RESUELTA');
+  const locationCoordinates = hallazgo.latitud != null && hallazgo.longitud != null
+    ? { latitude: hallazgo.latitud, longitude: hallazgo.longitud }
+    : getLegacyLocationCoordinates(hallazgo.ubicacionTexto);
 
   return (
     <Box>
@@ -322,7 +327,7 @@ export default function HallazgoDetailPage() {
                   <Typography variant="caption" color="text.secondary">
                     Ubicacion
                   </Typography>
-                  <Typography variant="body2">{hallazgo.ubicacionTexto}</Typography>
+                  <Typography variant="body2">{getDisplayedLocation(hallazgo.ubicacionTexto)}</Typography>
                 </Box>
 
                 <Box>
@@ -333,6 +338,15 @@ export default function HallazgoDetailPage() {
                     {hallazgo.inspeccion?.sector || '-'}
                   </Typography>
                 </Box>
+
+                {locationCoordinates && (
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">Ubicación GPS del hallazgo</Typography>
+                    </Box>
+                    <LocationMapDialog latitude={locationCoordinates.latitude} longitude={locationCoordinates.longitude} title="Ubicación GPS del hallazgo" />
+                  </Box>
+                )}
 
                 <Box>
                   <Typography variant="caption" color="text.secondary">

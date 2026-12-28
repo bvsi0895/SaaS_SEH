@@ -19,7 +19,7 @@ const createHallazgo = () => ({
 
 describe('HallazgosService authorization', () => {
   it('allows a technician to see own-inspection findings but not another technician\'s finding', async () => {
-    const prisma = {
+    const prisma: any = {
       hallazgo: {
         findUnique: jest.fn().mockResolvedValue({
           ...createHallazgo(),
@@ -242,6 +242,40 @@ describe('HallazgosService WebP optimization', () => {
 });
 
 describe('HallazgosService linked inspection findings', () => {
+  it('persists the finding GPS coordinates without borrowing inspection coordinates', async () => {
+    const created = { id: 'hallazgo-1', inspeccionId: 'inspeccion-1', latitud: -34.61, longitud: -58.39 };
+    const prisma: any = {
+      inspeccion: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'inspeccion-1', empresaId: 'empresa-1', organizacionEmpresaId: 'contexto-1',
+          estado: 'EN_PROGRESO', asignadoAId: 'admin-1', establecimientoId: 'est-1',
+          latitud: -34.60, longitud: -58.38,
+        }),
+      },
+      hallazgo: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue(created),
+      },
+      hallazgoHistorial: { create: jest.fn() },
+      $transaction: jest.fn(),
+    };
+    prisma.$transaction.mockImplementation((callback: (tx: any) => Promise<unknown>) => callback(prisma));
+    const service = new HallazgosService(prisma as never);
+
+    await service.create({
+      inspeccionId: 'inspeccion-1', titulo: 'Hallazgo con GPS',
+      descripcion: 'Descripción suficientemente detallada', nivelRiesgo: 'MEDIO',
+      ubicacionTexto: 'Sector A', latitud: -34.61, longitud: -58.39,
+    }, 'empresa-1', 'contexto-1');
+
+    expect(prisma.hallazgo.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ latitud: -34.61, longitud: -58.39 }),
+    }));
+    expect(prisma.hallazgo.create).not.toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ latitud: -34.60, longitud: -58.38 }),
+    }));
+  });
+
   it('validates the item belongs to the inspection before creating a finding', async () => {
     const prisma = {
       inspeccion: {

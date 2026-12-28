@@ -42,6 +42,7 @@ import { hallazgosApi, CreateHallazgoDto, UpdateHallazgoDto } from '../../api/ha
 import { accionesApi, CreateAccionDto, UpdateAccionDto } from '../../api/acciones';
 import PageHeader from '../../components/common/PageHeader';
 import StatusChip from '../../components/common/StatusChip';
+import LocationMapDialog from '../../components/common/LocationMapDialog';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import type { CumplimientoItem, NivelRiesgo } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
@@ -680,6 +681,16 @@ export default function InspeccionDetailPage() {
                     {format(new Date(inspeccion.createdAt), "dd/MM/yyyy HH:mm", { locale: es })}
                   </Typography>
                 </Box>
+
+                {inspeccion.latitud != null && inspeccion.longitud != null && (
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">Ubicación GPS</Typography>
+                      <Typography variant="body2">{inspeccion.latitud}, {inspeccion.longitud}</Typography>
+                    </Box>
+                    <LocationMapDialog latitude={inspeccion.latitud} longitude={inspeccion.longitud} title="Ubicación GPS de la inspección" />
+                  </Box>
+                )}
 
                 <Box>
                   <Typography variant="caption" color="text.secondary">

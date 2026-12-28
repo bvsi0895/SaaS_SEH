@@ -6,6 +6,8 @@ export interface CreateHallazgoDto {
   descripcion: string;
   nivelRiesgo: NivelRiesgo;
   ubicacionTexto: string;
+  latitud?: number;
+  longitud?: number;
   inspeccionId: string;
   inspeccionItemId?: string;
 }

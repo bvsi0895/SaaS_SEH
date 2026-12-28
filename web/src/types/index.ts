@@ -223,6 +223,9 @@ export interface Inspeccion {
   asignadoAId: string;
   checklistId: string;
   establecimientoId: string | null;
+  ubicacionTexto?: string | null;
+  latitud?: number | null;
+  longitud?: number | null;
   establecimiento?: Pick<Establecimiento, 'id' | 'nombre' | 'codigo'> | null;
   fechaProgramada?: string;
   creadoPor?: Usuario;
@@ -245,6 +248,8 @@ export interface Hallazgo {
   nivelRiesgo: NivelRiesgo;
   estado: EstadoHallazgo;
   ubicacionTexto: string;
+  latitud?: number | null;
+  longitud?: number | null;
   fechaResolucion?: string;
   descripcionSolucion?: string;
   responsableResolucion?: Usuario;
