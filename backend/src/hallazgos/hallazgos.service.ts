@@ -50,6 +50,16 @@ export class HallazgosService {
     return Number.isFinite(configured) && configured >= 1 && configured <= 100 ? configured : 82;
   }
 
+  private resolveFindingLocation(dto: CreateHallazgoDto) {
+    const textMatch = dto.ubicacionTexto.match(/\(GPS:\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)\s*$/i);
+    const latitud = dto.latitud ?? (textMatch ? Number(textMatch[1]) : undefined);
+    const longitud = dto.longitud ?? (textMatch ? Number(textMatch[2]) : undefined);
+    if ((latitud === undefined) !== (longitud === undefined)) {
+      throw new BadRequestException('Debe informar latitud y longitud juntas');
+    }
+    return { latitud, longitud };
+  }
+
   private getMaxConcurrentOptimizations(): number {
     const configured = Number(process.env.MAX_IMAGE_PROCESSING_CONCURRENCY || 1);
     return Number.isFinite(configured) && configured >= 1 ? Math.floor(configured) : 1;
@@ -270,6 +280,7 @@ export class HallazgosService {
    * Crear nuevo hallazgo
    */
   async create(createHallazgoDto: CreateHallazgoDto, empresaId?: string, organizacionEmpresaId?: string, usuarioId?: string, accesoEmpresaId?: string) {
+    const findingLocation = this.resolveFindingLocation(createHallazgoDto);
     // Verificar que la inspección existe
     const inspeccion = await this.prisma.inspeccion.findUnique({
       where: { id: createHallazgoDto.inspeccionId },
@@ -318,6 +329,7 @@ export class HallazgosService {
           descripcion: createHallazgoDto.descripcion,
           nivelRiesgo: createHallazgoDto.nivelRiesgo,
           ubicacionTexto: createHallazgoDto.ubicacionTexto,
+          ...findingLocation,
         }, empresaId, organizacionEmpresaId, usuarioId, accesoEmpresaId);
       }
     }
@@ -331,6 +343,7 @@ export class HallazgosService {
           descripcion: createHallazgoDto.descripcion,
           nivelRiesgo: createHallazgoDto.nivelRiesgo,
           ubicacionTexto: createHallazgoDto.ubicacionTexto,
+          ...findingLocation,
         },
         include: {
           inspeccion: {

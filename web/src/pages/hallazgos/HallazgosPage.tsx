@@ -19,6 +19,7 @@ import { es } from 'date-fns/locale';
 import { hallazgosApi } from '../../api/hallazgos';
 import PageHeader from '../../components/common/PageHeader';
 import StatusChip from '../../components/common/StatusChip';
+import LocationMapDialog from '../../components/common/LocationMapDialog';
 import type { Hallazgo } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
 import EstablishmentSelector from '../../components/common/EstablishmentSelector';
@@ -79,6 +80,22 @@ export default function HallazgosPage() {
       headerName: 'Ubicacion',
       flex: 1,
       minWidth: 150,
+    },
+    {
+      field: 'ubicacionGps',
+      headerName: 'GPS',
+      width: 64,
+      sortable: false,
+      filterable: false,
+      align: 'center',
+      headerAlign: 'center',
+      renderCell: (params: GridRenderCellParams<Hallazgo>) => (
+        <LocationMapDialog
+          latitude={params.row.latitud}
+          longitude={params.row.longitud}
+          title="Ubicación GPS del hallazgo"
+        />
+      ),
     },
     {
       field: 'nivelRiesgo',

@@ -39,11 +39,19 @@ test('abre el mapa GPS modal desde visitas, inspecciones y hallazgos', async ({ 
     });
     if (url.pathname === '/api/hallazgos/hallazgo-52') return json({
       id: 'hallazgo-52', titulo: 'Hallazgo mapa', descripcion: 'Hallazgo de prueba', nivelRiesgo: 'MEDIO', estado: 'PENDIENTE',
-      ubicacionTexto: 'Sector mapa', fotosUrls: null, inspeccionId: 'inspection-52', createdAt: '2026-12-10T14:00:00.000Z', updatedAt: '2026-12-10T14:00:00.000Z',
+      ubicacionTexto: 'Sector mapa', latitud: -34.61, longitud: -58.39, fotosUrls: null, inspeccionId: 'inspection-52', createdAt: '2026-12-10T14:00:00.000Z', updatedAt: '2026-12-10T14:00:00.000Z',
       accionesCorrectivas: [], historial: [], inspeccion: {
         id: 'inspection-52', sector: 'Sector mapa', estado: 'COMPLETADA', empresaId: 'map-company', organizacionEmpresaId: 'map-context',
         establecimientoId: 'est-52', latitud: -34.6037, longitud: -58.3816, asignadoA: user, usuario: user, checklist: { id: 'check-52', nombre: 'Checklist mapa' },
       },
+    });
+    if (url.pathname === '/api/hallazgos' && route.request().method() === 'GET') return json({
+      data: [{
+        id: 'hallazgo-52', titulo: 'Hallazgo mapa', descripcion: 'Hallazgo de prueba', nivelRiesgo: 'MEDIO', estado: 'PENDIENTE',
+        ubicacionTexto: 'Sector mapa', latitud: -34.61, longitud: -58.39, fotosUrls: null, inspeccionId: 'inspection-52',
+        createdAt: '2026-12-10T14:00:00.000Z', updatedAt: '2026-12-10T14:00:00.000Z', inspeccion: { sector: 'Sector mapa' },
+        accionesCorrectivas: [],
+      }], total: 1,
     });
     return json([]);
   });
@@ -61,4 +69,10 @@ test('abre el mapa GPS modal desde visitas, inspecciones y hallazgos', async ({ 
   await openMap('/actividades/activity-52', 'Última ubicación registrada');
   await openMap('/inspecciones/inspection-52', 'Ubicación GPS de la inspección');
   await openMap('/hallazgos/hallazgo-52', 'Ubicación GPS del hallazgo');
+
+  await page.goto('/hallazgos');
+  const findingRow = page.getByRole('row').filter({ hasText: 'Hallazgo mapa' });
+  await expect(findingRow).toBeVisible();
+  await expect(findingRow).not.toContainText('-34.61');
+  await expect(findingRow.getByRole('button', { name: 'Ver ubicación GPS' })).toBeVisible();
 });

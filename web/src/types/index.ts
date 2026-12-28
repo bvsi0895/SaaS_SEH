@@ -248,6 +248,8 @@ export interface Hallazgo {
   nivelRiesgo: NivelRiesgo;
   estado: EstadoHallazgo;
   ubicacionTexto: string;
+  latitud?: number | null;
+  longitud?: number | null;
   fechaResolucion?: string;
   descripcionSolucion?: string;
   responsableResolucion?: Usuario;

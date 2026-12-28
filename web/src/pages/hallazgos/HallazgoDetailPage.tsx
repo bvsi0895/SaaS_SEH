@@ -335,13 +335,12 @@ export default function HallazgoDetailPage() {
                   </Typography>
                 </Box>
 
-                {hallazgo.inspeccion?.latitud != null && hallazgo.inspeccion.longitud != null && (
+                {hallazgo.latitud != null && hallazgo.longitud != null && (
                   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Box>
-                      <Typography variant="caption" color="text.secondary">Ubicación GPS de la inspección</Typography>
-                      <Typography variant="body2">{hallazgo.inspeccion.latitud}, {hallazgo.inspeccion.longitud}</Typography>
+                      <Typography variant="caption" color="text.secondary">Ubicación GPS del hallazgo</Typography>
                     </Box>
-                    <LocationMapDialog latitude={hallazgo.inspeccion.latitud} longitude={hallazgo.inspeccion.longitud} title="Ubicación GPS del hallazgo" />
+                    <LocationMapDialog latitude={hallazgo.latitud} longitude={hallazgo.longitud} title="Ubicación GPS del hallazgo" />
                   </Box>
                 )}
 

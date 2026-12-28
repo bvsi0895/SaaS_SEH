@@ -463,6 +463,9 @@ model Hallazgo {
   nivelRiesgo    NivelRiesgo @default(MEDIO)
   estado         EstadoHallazgo @default(PENDIENTE)
   ubicacionTexto String
+  // Coordenadas propias del hallazgo; no se reemplazan por las de la inspección.
+  latitud        Float?
+  longitud       Float?
 
   fechaResolucion        DateTime?
   descripcionSolucion    String?

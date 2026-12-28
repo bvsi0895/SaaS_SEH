@@ -4,6 +4,9 @@ import {
   IsUUID,
   MinLength,
   IsEnum,
+  IsLatitude,
+  IsLongitude,
+  IsNumber,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { NivelRiesgo } from '@prisma/client';
@@ -57,6 +60,18 @@ export class CreateHallazgoDto {
   @IsString()
   @MinLength(3)
   ubicacionTexto: string;
+
+  @ApiPropertyOptional({ example: -34.6037, description: 'Latitud GPS propia del hallazgo' })
+  @IsOptional()
+  @IsNumber()
+  @IsLatitude()
+  latitud?: number;
+
+  @ApiPropertyOptional({ example: -58.3816, description: 'Longitud GPS propia del hallazgo' })
+  @IsOptional()
+  @IsNumber()
+  @IsLongitude()
+  longitud?: number;
 
 }
 
