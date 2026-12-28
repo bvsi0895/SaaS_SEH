@@ -76,3 +76,32 @@ test('abre el mapa GPS modal desde visitas, inspecciones y hallazgos', async ({ 
   await expect(findingRow).not.toContainText('-34.61');
   await expect(findingRow.getByRole('button', { name: 'Ver ubicación GPS' })).toBeVisible();
 });
+
+test('presenta históricos con GPS embebido sin mostrar ni modificar las coordenadas', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('accessToken', 'map-token'));
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const json = (body: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+    if (route.request().resourceType() === 'script') return route.continue();
+    if (url.pathname.endsWith('/auth/me')) return json(user);
+    if (url.pathname.endsWith('/auth/contextos')) return json(context);
+    if (url.pathname.endsWith('/auth/establecimientos')) return json([]);
+    if (url.pathname.endsWith('/usuarios/tecnicos')) return json([]);
+    if (url.pathname.endsWith('/usuarios/responsables-resolucion')) return json([]);
+    if (url.pathname === '/api/hallazgos' && route.request().method() === 'GET') return json({
+      data: [{
+        id: 'historic-finding', titulo: 'Hallazgo histórico', nivelRiesgo: 'BAJO', estado: 'PENDIENTE',
+        ubicacionTexto: 'Sector histórico (GPS: -34.61,-58.39)', latitud: null, longitud: null,
+        fotosUrls: null, inspeccionId: 'inspection-52', createdAt: '2026-12-10T14:00:00.000Z',
+        updatedAt: '2026-12-10T14:00:00.000Z', inspeccion: { sector: 'Sector histórico' }, accionesCorrectivas: [],
+      }], total: 1,
+    });
+    return json([]);
+  });
+
+  await page.goto('/hallazgos');
+  const row = page.getByRole('row').filter({ hasText: 'Hallazgo histórico' });
+  await expect(row).toContainText('Sector histórico');
+  await expect(row).not.toContainText('-34.61');
+  await expect(row.getByRole('button', { name: 'Ver ubicación GPS' })).toBeVisible();
+});

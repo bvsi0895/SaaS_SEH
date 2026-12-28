@@ -24,6 +24,7 @@ import type { Hallazgo } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
 import EstablishmentSelector from '../../components/common/EstablishmentSelector';
 import { getQueryScope, queryKeys } from '../../queryKeys';
+import { getDisplayedLocation, getLegacyLocationCoordinates } from '../../utils/locationDisplay';
 
 const getPhotoCount = (fotosUrls?: string) => {
   if (!fotosUrls) return 0;
@@ -80,6 +81,7 @@ export default function HallazgosPage() {
       headerName: 'Ubicacion',
       flex: 1,
       minWidth: 150,
+      renderCell: (params: GridRenderCellParams<Hallazgo>) => getDisplayedLocation(params.row.ubicacionTexto),
     },
     {
       field: 'ubicacionGps',
@@ -89,13 +91,18 @@ export default function HallazgosPage() {
       filterable: false,
       align: 'center',
       headerAlign: 'center',
-      renderCell: (params: GridRenderCellParams<Hallazgo>) => (
-        <LocationMapDialog
-          latitude={params.row.latitud}
-          longitude={params.row.longitud}
-          title="Ubicación GPS del hallazgo"
-        />
-      ),
+      renderCell: (params: GridRenderCellParams<Hallazgo>) => {
+        const coordinates = params.row.latitud != null && params.row.longitud != null
+          ? { latitude: params.row.latitud, longitude: params.row.longitud }
+          : getLegacyLocationCoordinates(params.row.ubicacionTexto);
+        return (
+          <LocationMapDialog
+            latitude={coordinates?.latitude}
+            longitude={coordinates?.longitude}
+            title="Ubicación GPS del hallazgo"
+          />
+        );
+      },
     },
     {
       field: 'nivelRiesgo',
