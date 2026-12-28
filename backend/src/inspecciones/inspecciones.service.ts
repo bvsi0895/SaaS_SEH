@@ -13,6 +13,7 @@ import {
   UpdateInspeccionDto,
   FinalizarInspeccionDto,
   ReasignarInspeccionDto,
+  UbicacionInspeccionDto,
 } from './dto';
 import { EstadoHallazgo, EstadoInspeccion, CumplimientoItem, Rol, EstadoRelacionEmpresa } from '@prisma/client';
 import { TenancyService } from '../tenancy/tenancy.service';
@@ -56,6 +57,26 @@ export class InspeccionesService {
       },
     },
   } as const;
+
+  private async inspectionLocationData(establecimientoId: string | null, empresaId: string, location: UbicacionInspeccionDto) {
+    const hasLatitude = location.latitud !== undefined;
+    const hasLongitude = location.longitud !== undefined;
+    if (hasLatitude !== hasLongitude) throw new BadRequestException('Debe informar latitud y longitud juntas');
+    const registeredAt = new Date();
+    if (!hasLatitude) {
+      if (!location.excepcion) throw new BadRequestException('Debe informar GPS o documentar la excepción de ubicación');
+      return { latitud: null, longitud: null, precisionMetros: null, ubicacionRegistradaEn: registeredAt, ubicacionExcepcion: location.excepcion, estadoVerificacion: 'NO_DISPONIBLE' as const };
+    }
+    if (location.excepcion) throw new BadRequestException('No combine coordenadas GPS con una excepción de ubicación');
+    let estadoVerificacion: 'PENDIENTE' | 'VERIFICADA' | 'FUERA_DE_PERIMETRO' = 'PENDIENTE';
+    if (establecimientoId) {
+      const establishment = await this.prisma.establecimiento?.findFirst?.({ where: { id: establecimientoId, empresaId }, select: { latitud: true, longitud: true, radioMetros: true } });
+      const { isWithinPerimeter } = await import('../common/location/perimeter');
+      const inside = isWithinPerimeter(location.latitud!, location.longitud!, establishment?.latitud, establishment?.longitud, establishment?.radioMetros);
+      if (inside !== null) estadoVerificacion = inside ? 'VERIFICADA' : 'FUERA_DE_PERIMETRO';
+    }
+    return { latitud: location.latitud, longitud: location.longitud, precisionMetros: location.precisionMetros, ubicacionRegistradaEn: registeredAt, ubicacionExcepcion: null, estadoVerificacion };
+  }
 
   private isTechnician(role?: Rol) {
     return role === Rol.TECNICO;
@@ -214,10 +235,11 @@ export class InspeccionesService {
     });
   }
 
-  async iniciar(id: string, empresaId: string, organizacionEmpresaId: string, usuarioId: string, currentUserRole: Rol, accesoEmpresaId?: string) {
+  async iniciar(id: string, empresaId: string, organizacionEmpresaId: string, usuarioId: string, currentUserRole: Rol, accesoEmpresaId?: string, location?: UbicacionInspeccionDto) {
     const inspeccion = await this.findOne(id, empresaId, organizacionEmpresaId, usuarioId, currentUserRole, accesoEmpresaId);
     if (inspeccion.estado !== EstadoInspeccion.PENDIENTE) throw new BadRequestException('Solo se pueden iniciar inspecciones pendientes');
-    return this.prisma.inspeccion.update({ where: { id }, data: { estado: EstadoInspeccion.EN_PROGRESO, fechaHoraInicio: new Date(), fechaHoraFin: null }, include: this.listInclude });
+    const data = location ? await this.inspectionLocationData(inspeccion.establecimientoId, empresaId, location) : { latitud: null, longitud: null, precisionMetros: null, ubicacionRegistradaEn: new Date(), ubicacionExcepcion: 'No se recibió ubicación del dispositivo', estadoVerificacion: 'NO_DISPONIBLE' as const };
+    return this.prisma.inspeccion.update({ where: { id }, data: { estado: EstadoInspeccion.EN_PROGRESO, fechaHoraInicio: new Date(), fechaHoraFin: null, inicioLatitud: data.latitud, inicioLongitud: data.longitud, inicioPrecisionMetros: data.precisionMetros, inicioUbicacionRegistradaEn: data.ubicacionRegistradaEn, inicioUbicacionExcepcion: data.ubicacionExcepcion, inicioEstadoVerificacion: data.estadoVerificacion }, include: this.listInclude });
   }
 
   async reasignar(id: string, dto: ReasignarInspeccionDto, empresaId: string, organizacionEmpresaId: string, efectuadoPorId: string, currentUserRole: Rol, accesoEmpresaId?: string) {
@@ -281,7 +303,10 @@ export class InspeccionesService {
   async finalizar(id: string, dto: FinalizarInspeccionDto, empresaId?: string, organizacionEmpresaId?: string, usuarioId?: string, currentUserRole?: Rol, accesoEmpresaId?: string) {
     const inspeccion = await this.findOne(id, empresaId, organizacionEmpresaId, usuarioId, currentUserRole, accesoEmpresaId);
     if (inspeccion.estado !== EstadoInspeccion.EN_PROGRESO) throw new BadRequestException('Solo se pueden finalizar inspecciones en progreso');
-    return this.prisma.inspeccion.update({ where: { id }, data: { estado: EstadoInspeccion.COMPLETADA, fechaHoraFin: new Date(), observaciones: dto.observaciones }, include: this.detailInclude });
+    const location = (dto.latitud !== undefined || dto.longitud !== undefined || dto.excepcion) && empresaId
+      ? await this.inspectionLocationData(inspeccion.establecimientoId, empresaId, dto)
+      : { latitud: null, longitud: null, precisionMetros: null, ubicacionRegistradaEn: new Date(), ubicacionExcepcion: 'No se recibió ubicación del dispositivo', estadoVerificacion: 'NO_DISPONIBLE' as const };
+    return this.prisma.inspeccion.update({ where: { id }, data: { estado: EstadoInspeccion.COMPLETADA, fechaHoraFin: new Date(), observaciones: dto.observaciones, finLatitud: location.latitud, finLongitud: location.longitud, finPrecisionMetros: location.precisionMetros, finUbicacionRegistradaEn: location.ubicacionRegistradaEn, finUbicacionExcepcion: location.ubicacionExcepcion, finEstadoVerificacion: location.estadoVerificacion }, include: this.detailInclude });
   }
 
   async cancelar(id: string, empresaId?: string, organizacionEmpresaId?: string, usuarioId?: string, currentUserRole?: Rol, accesoEmpresaId?: string) {

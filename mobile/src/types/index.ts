@@ -5,6 +5,17 @@ export type EstadoInspeccion = 'PENDIENTE' | 'EN_PROGRESO' | 'COMPLETADA' | 'CAN
 export type CumplimientoItem = 'PENDIENTE' | 'CUMPLE' | 'NO_CUMPLE' | 'NO_APLICA' | 'OBSERVACION';
 export type NivelRiesgo = 'BAJO' | 'MEDIO' | 'ALTO' | 'CRITICO';
 export type EstadoAccion = 'PENDIENTE' | 'EN_PROGRESO' | 'RESUELTA' | 'VENCIDA';
+export type TipoActividadTecnica =
+  | 'INSPECCION'
+  | 'CAPACITACION'
+  | 'INVESTIGACION_ACCIDENTE'
+  | 'SEGUIMIENTO'
+  | 'SIMULACRO'
+  | 'RELEVAMIENTO'
+  | 'REUNION'
+  | 'OTRA';
+export type EstadoActividadTecnica = 'PROGRAMADA' | 'EN_CURSO' | 'FINALIZADA' | 'CANCELADA';
+export type TipoEvidenciaActividad = 'FOTO' | 'DOCUMENTO' | 'AUDIO' | 'OTRO';
 
 // Entities
 export interface Usuario {
@@ -70,6 +81,18 @@ export interface Inspeccion {
   estado: EstadoInspeccion;
   fechaHoraInicio: string;
   fechaHoraFin?: string;
+  inicioLatitud?: number | null;
+  inicioLongitud?: number | null;
+  inicioPrecisionMetros?: number | null;
+  inicioUbicacionRegistradaEn?: string | null;
+  inicioUbicacionExcepcion?: string | null;
+  inicioEstadoVerificacion?: string | null;
+  finLatitud?: number | null;
+  finLongitud?: number | null;
+  finPrecisionMetros?: number | null;
+  finUbicacionRegistradaEn?: string | null;
+  finUbicacionExcepcion?: string | null;
+  finEstadoVerificacion?: string | null;
   observaciones?: string;
   usuario?: Usuario;
   checklist?: Checklist;
@@ -120,4 +143,48 @@ export interface DashboardStats {
   inspeccionesEnProgreso: number;
   hallazgosPendientes: number;
   accionesPendientes: number;
+}
+
+export interface Establecimiento {
+  id: string;
+  nombre: string;
+  codigo?: string;
+  direccion?: string;
+  latitud?: number | null;
+  longitud?: number | null;
+  radioMetros?: number | null;
+}
+
+export interface ActividadTecnica {
+  id: string;
+  tipo: TipoActividadTecnica;
+  estado: EstadoActividadTecnica;
+  fechaProgramada?: string;
+  inicio?: string;
+  fin?: string;
+  responsableSectorNombre?: string;
+  responsableSectorCargo?: string;
+  descripcion?: string;
+  observaciones?: string;
+  establecimiento?: Establecimiento;
+  tecnico?: Usuario;
+  inspeccion?: Pick<Inspeccion, 'id' | 'estado' | 'fechaHoraInicio' | 'fechaHoraFin'>;
+  ubicaciones?: ActividadUbicacion[];
+  evidencias?: ActividadEvidencia[];
+}
+
+export interface ActividadUbicacion {
+  momento: 'INICIO' | 'FIN';
+  latitud?: number;
+  longitud?: number;
+  precisionMetros?: number;
+  excepcion?: string;
+}
+
+export interface ActividadEvidencia {
+  id: string;
+  tipo: TipoEvidenciaActividad;
+  referencia: string;
+  descripcion?: string;
+  creadoEn: string;
 }

@@ -1,4 +1,6 @@
 import { ConflictException, ForbiddenException } from "@nestjs/common";
+import { mkdir, readFile, rm, writeFile } from "fs/promises";
+const sharp = require("sharp") as any;
 import {
   EstadoActividadTecnica,
   Prisma,
@@ -28,6 +30,15 @@ const activity = {
   estado: EstadoActividadTecnica.PROGRAMADA,
   ubicaciones: [],
   evidencias: [],
+};
+
+const uploadContext = {
+  organizacionId: "org-a",
+  empresaId: "empresa-a",
+  organizacionEmpresaId: "relation-a",
+  accesoEmpresaId: "access-a",
+  usuarioId: "tech-a",
+  rol: Rol.TECNICO,
 };
 
 describe("ActividadesTecnicasService", () => {
@@ -267,6 +278,89 @@ describe("ActividadesTecnicasService", () => {
         }),
       }),
     );
+  });
+
+  describe("evidencia fotográfica autorizada", () => {
+    const uploadDir = ".test-uploads-activities";
+    const previousUploadDir = process.env.UPLOAD_DIR;
+
+    beforeEach(async () => {
+      process.env.UPLOAD_DIR = uploadDir;
+      await rm(uploadDir, { recursive: true, force: true });
+    });
+
+    afterAll(async () => {
+      await rm(uploadDir, { recursive: true, force: true });
+      if (previousUploadDir === undefined) delete process.env.UPLOAD_DIR;
+      else process.env.UPLOAD_DIR = previousUploadDir;
+    });
+
+    it("optimiza, persiste y devuelve una referencia interna de la fotografía", async () => {
+      const { service, prisma } = makeService();
+      prisma.actividadTecnica.findFirst.mockResolvedValue({ ...activity, estado: "PROGRAMADA" });
+      prisma.actividadTecnicaEvidencia.create.mockImplementation(async ({ data }) => ({
+        id: "evidence-a",
+        ...data,
+        creadoEn: new Date(),
+      }));
+      const input = await sharp({ create: { width: 240, height: 160, channels: 3, background: "red" } }).jpeg().toBuffer();
+
+      const evidence = await service.addEvidencePhoto(
+        "activity-a",
+        { buffer: input, originalname: "evidence.jpg", mimetype: "image/jpeg" },
+        "Registro de prueba",
+        uploadContext,
+      );
+
+      expect(evidence).toEqual(expect.objectContaining({ tipo: "FOTO", descripcion: "Registro de prueba" }));
+      expect(evidence.referencia).toMatch(/^\/api\/actividades-tecnicas\/activity-a\/evidencias\/activity-a-[0-9a-f-]+\.webp$/);
+      const filename = evidence.referencia.split("/").pop() as string;
+      const stored = await readFile(`${uploadDir}/actividades-tecnicas/${filename}`);
+      expect((await sharp(stored).metadata()).format).toBe("webp");
+      expect(prisma.actividadTecnicaEvidencia.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ tipo: "FOTO", referencia: evidence.referencia }),
+      }));
+    });
+
+    it("no permite cargar ni visualizar una actividad de otro contexto", async () => {
+      const { service, prisma } = makeService();
+      prisma.actividadTecnica.findFirst.mockResolvedValue(null);
+      const input = await sharp({ create: { width: 20, height: 20, channels: 3, background: "blue" } }).png().toBuffer();
+
+      await expect(service.addEvidencePhoto(
+        "activity-a",
+        { buffer: input, originalname: "evidence.png", mimetype: "image/png" },
+        undefined,
+        { ...uploadContext, empresaId: "empresa-ajena", organizacionEmpresaId: "relation-ajena" },
+      )).rejects.toThrow("Actividad técnica no encontrada");
+      expect(prisma.actividadTecnicaEvidencia.create).not.toHaveBeenCalled();
+    });
+
+    it("recupera la fotografía sólo dentro del contexto autorizado", async () => {
+      const { service, prisma } = makeService();
+      const filename = "activity-a-authorized.webp";
+      const stored = await sharp({ create: { width: 32, height: 24, channels: 3, background: "green" } }).webp().toBuffer();
+      await mkdir(`${uploadDir}/actividades-tecnicas`, { recursive: true });
+      await writeFile(`${uploadDir}/actividades-tecnicas/${filename}`, stored);
+      prisma.actividadTecnica.findFirst.mockResolvedValue({
+        ...activity,
+        evidencias: [{ id: "evidence-a", tipo: "FOTO", referencia: `/api/actividades-tecnicas/activity-a/evidencias/${filename}` }],
+      });
+
+      await expect(service.getEvidencePhoto("activity-a", filename, uploadContext)).resolves.toEqual(stored);
+
+      prisma.actividadTecnica.findFirst.mockResolvedValue(null);
+      await expect(service.getEvidencePhoto("activity-a", filename, { ...uploadContext, empresaId: "empresa-ajena" }))
+        .rejects.toThrow("Actividad técnica no encontrada");
+    });
+
+    it("no recupera una referencia que no pertenece a la actividad", async () => {
+      const { service, prisma } = makeService();
+      prisma.actividadTecnica.findFirst.mockResolvedValue({ ...activity, evidencias: [] });
+
+      await expect(service.getEvidencePhoto("activity-a", "other.webp", uploadContext))
+        .rejects.toThrow("Evidencia fotográfica no encontrada");
+    });
   });
 });
 

@@ -78,6 +78,14 @@ export const actividadesApi = {
       )
     ).data,
 
+  getEvidencePhoto: async (id: string, filename: string): Promise<Blob> =>
+    (
+      await apiClient.get(
+        `/actividades-tecnicas/${id}/evidencias/${encodeURIComponent(filename)}`,
+        { responseType: "blob" },
+      )
+    ).data,
+
   addEvidence: async (
     id: string,
     data: Pick<ActividadTecnicaEvidencia, "tipo" | "referencia"> & {

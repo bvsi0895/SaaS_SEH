@@ -37,7 +37,7 @@ export interface ActividadTecnicaUbicacion {
   longitud: number | null;
   precisionMetros: number | null;
   origen: 'GPS' | 'DISPOSITIVO' | 'NO_DISPONIBLE';
-  estadoVerificacion: 'NO_REGISTRADA' | 'PENDIENTE' | 'VERIFICADA' | 'NO_DISPONIBLE';
+  estadoVerificacion: 'NO_REGISTRADA' | 'PENDIENTE' | 'VERIFICADA' | 'NO_DISPONIBLE' | 'FUERA_DE_PERIMETRO';
   excepcion: string | null;
   registradoEn: string;
 }
@@ -139,6 +139,9 @@ export interface Establecimiento {
   direccion?: string;
   sectores?: string;
   activo: boolean;
+  latitud?: number | null;
+  longitud?: number | null;
+  radioMetros?: number | null;
 }
 
 export interface OrganizacionMiembroView {

@@ -90,7 +90,7 @@ export class TenancyService {
         ...(scope !== undefined ? { id: { in: scope } } : {}),
         activo: true,
       },
-      select: { id: true, nombre: true, codigo: true, direccion: true },
+      select: { id: true, empresaId: true, nombre: true, codigo: true, direccion: true, latitud: true, longitud: true, radioMetros: true },
       orderBy: { nombre: 'asc' },
     });
   }

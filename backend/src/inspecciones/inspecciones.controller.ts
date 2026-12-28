@@ -24,6 +24,7 @@ import {
   UpdateInspeccionDto,
   FinalizarInspeccionDto,
   ReasignarInspeccionDto,
+  UbicacionInspeccionDto,
 } from './dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -141,13 +142,14 @@ export class InspeccionesController {
   @ApiOperation({ summary: 'Iniciar inspección pendiente' })
   async iniciar(
     @Param('id') id: string,
+    @Body() location: UbicacionInspeccionDto,
     @CurrentUser('empresaId') empresaId: string,
     @CurrentUser('organizacionEmpresaId') organizacionEmpresaId: string,
     @CurrentUser('id') currentUserId: string,
     @CurrentUser('rol') currentUserRole: Rol,
     @CurrentUser('accesoEmpresaId') accesoEmpresaId: string,
   ) {
-    return this.inspeccionesService.iniciar(id, empresaId, organizacionEmpresaId, currentUserId, currentUserRole, accesoEmpresaId);
+    return this.inspeccionesService.iniciar(id, empresaId, organizacionEmpresaId, currentUserId, currentUserRole, accesoEmpresaId, location);
   }
 
   @Post(':id/reasignar')

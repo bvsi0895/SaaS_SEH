@@ -5,6 +5,10 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { randomUUID } from "node:crypto";
+const sharp = require("sharp") as any;
 import {
   EstadoActividadTecnica,
   EstadoRelacionEmpresa,
@@ -17,6 +21,7 @@ import {
 } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { TenancyService } from "../tenancy/tenancy.service";
+import { isWithinPerimeter } from "../common/location/perimeter";
 import {
   AddEvidenciaActividadDto,
   CreateActividadTecnicaDto,
@@ -285,7 +290,7 @@ export class ActividadesTecnicasService {
         longitud: location.longitud,
         precisionMetros: location.precisionMetros,
         origen: OrigenUbicacionActividad.GPS,
-        estadoVerificacion: "PENDIENTE" as const,
+        estadoVerificacion: "PENDIENTE" as "PENDIENTE" | "VERIFICADA" | "FUERA_DE_PERIMETRO",
         excepcion: null,
       };
     }
@@ -315,6 +320,16 @@ export class ActividadesTecnicasService {
   ) {
     const data = this.locationData(location, required);
     if (!data) return;
+    if (data.origen === OrigenUbicacionActividad.GPS) {
+      const activity = typeof (tx.actividadTecnica as any).findUnique === 'function'
+        ? await tx.actividadTecnica.findUnique({
+          where: { id: actividadId },
+          select: { establecimiento: { select: { latitud: true, longitud: true, radioMetros: true } } },
+        })
+        : null;
+      const inside = isWithinPerimeter(data.latitud!, data.longitud!, activity?.establecimiento?.latitud, activity?.establecimiento?.longitud, activity?.establecimiento?.radioMetros);
+      if (inside !== null) data.estadoVerificacion = inside ? "VERIFICADA" : "FUERA_DE_PERIMETRO";
+    }
     await tx.actividadTecnicaUbicacion.upsert({
       where: { actividadId_momento: { actividadId, momento } },
       create: { actividadId, momento, ...data },
@@ -638,6 +653,58 @@ export class ActividadesTecnicasService {
         descripcion: dto.descripcion,
       },
     });
+  }
+
+  async addEvidencePhoto(
+    id: string,
+    file: { buffer: Buffer; originalname: string; mimetype: string },
+    descripcion: string | undefined,
+    context: ActivityContext,
+  ) {
+    const activity = await this.getActivity(id, context);
+    await this.assertCanChange(activity, context);
+    if (activity.estado === EstadoActividadTecnica.CANCELADA) throw new ConflictException("No se pueden agregar evidencias a una actividad cancelada");
+    let optimized: Buffer;
+    try {
+      optimized = await sharp(file.buffer, { limitInputPixels: 40_000_000, failOn: "warning" })
+        .rotate()
+        .resize({ width: 1920, height: 1920, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 82 })
+        .toBuffer();
+    } catch {
+      throw new BadRequestException("La imagen está corrupta o supera los límites permitidos");
+    }
+    const filename = `${id}-${randomUUID()}.webp`;
+    const uploadDir = join(process.cwd(), process.env.UPLOAD_DIR || "./uploads", "actividades-tecnicas");
+    await mkdir(uploadDir, { recursive: true });
+    const filePath = join(uploadDir, filename);
+    await writeFile(filePath, optimized, { flag: "wx" });
+    try {
+      return await this.addEvidence(id, {
+        tipo: "FOTO",
+        referencia: `/api/actividades-tecnicas/${id}/evidencias/${filename}`,
+        descripcion,
+      }, context);
+    } catch (error) {
+      await unlink(filePath).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  async getEvidencePhoto(
+    id: string,
+    filename: string,
+    context: ActivityContext,
+  ) {
+    const activity = await this.getActivity(id, context);
+    const safeFilename = basename(filename);
+    const evidence = activity.evidencias.find(
+      (item) => item.tipo === "FOTO" && basename(item.referencia) === safeFilename,
+    );
+    if (!evidence) throw new NotFoundException("Evidencia fotográfica no encontrada");
+
+    const uploadDir = join(process.cwd(), process.env.UPLOAD_DIR || "./uploads", "actividades-tecnicas");
+    return readFile(join(uploadDir, safeFilename));
   }
 }
 

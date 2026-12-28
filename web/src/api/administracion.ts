@@ -3,7 +3,7 @@ import type { EmpresaCliente, EstadoRelacionEmpresa, Establecimiento, Organizaci
 
 export interface UpdateOrganizacionDto { nombre?: string; logoUrl?: string; emailContacto?: string; telefono?: string; direccion?: string; }
 export interface CreateEmpresaDto { nombre: string; cuit?: string; direccion?: string; telefono?: string; email?: string; }
-export interface CreateEstablecimientoDto { nombre: string; codigo?: string; direccion?: string; sectores?: string; }
+export interface CreateEstablecimientoDto { nombre: string; codigo?: string; direccion?: string; sectores?: string; latitud?: number; longitud?: number; radioMetros?: number; }
 
 export const administracionApi = {
   getOrganization: async () => (await apiClient.get<Organizacion>('/organizaciones/me')).data,

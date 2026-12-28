@@ -1,13 +1,20 @@
 import {
   Body,
+  BadRequestException,
   Controller,
   Get,
   Param,
   ParseUUIDPipe,
   Post,
+  Res,
   Query,
+  UploadedFile,
+  UseInterceptors,
   UseGuards,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { memoryStorage } from "multer";
+import type { Response } from "express";
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -122,6 +129,29 @@ export class ActividadesTecnicasController {
     });
   }
 
+  @Get(":id/evidencias/:filename")
+  @ApiOperation({ summary: "Obtener fotografía autorizada de una actividad técnica" })
+  getEvidencePhoto(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("filename") filename: string,
+    @CurrentUser("organizacionId") organizacionId: string,
+    @CurrentUser("empresaId") empresaId: string,
+    @CurrentUser("organizacionEmpresaId") organizacionEmpresaId: string,
+    @CurrentUser("accesoEmpresaId") accesoEmpresaId: string,
+    @CurrentUser("id") usuarioId: string,
+    @CurrentUser("rol") rol: Rol,
+    @Res() response: Response,
+  ) {
+    return this.service.getEvidencePhoto(id, filename, {
+      organizacionId,
+      empresaId,
+      organizacionEmpresaId,
+      accesoEmpresaId,
+      usuarioId,
+      rol,
+    }).then((photo) => response.type(filename).send(photo));
+  }
+
   @Post(":id/iniciar")
   @ApiOperation({
     summary: "Iniciar una actividad técnica y registrar su hora de servidor",
@@ -214,6 +244,31 @@ export class ActividadesTecnicasController {
       usuarioId,
       rol,
     });
+  }
+
+  @Post(":id/evidencias/foto")
+  @UseInterceptors(FileInterceptor("file", {
+    storage: memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024 },
+    fileFilter: (_request, file, callback) => {
+      const allowed = new Set(["image/jpeg", "image/png", "image/webp"]);
+      callback(null, allowed.has(file.mimetype) && /\.(jpe?g|png|webp)$/i.test(file.originalname));
+    },
+  }))
+  @ApiOperation({ summary: "Subir fotografía de una actividad técnica" })
+  uploadEvidencePhoto(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body("descripcion") descripcion: string | undefined,
+    @UploadedFile() file: { buffer: Buffer; originalname: string; mimetype: string } | undefined,
+    @CurrentUser("organizacionId") organizacionId: string,
+    @CurrentUser("empresaId") empresaId: string,
+    @CurrentUser("organizacionEmpresaId") organizacionEmpresaId: string,
+    @CurrentUser("accesoEmpresaId") accesoEmpresaId: string,
+    @CurrentUser("id") usuarioId: string,
+    @CurrentUser("rol") rol: Rol,
+  ) {
+    if (!file) throw new BadRequestException("Se requiere una imagen JPG, PNG o WEBP");
+    return this.service.addEvidencePhoto(id, file, descripcion, { organizacionId, empresaId, organizacionEmpresaId, accesoEmpresaId, usuarioId, rol });
   }
 }
 

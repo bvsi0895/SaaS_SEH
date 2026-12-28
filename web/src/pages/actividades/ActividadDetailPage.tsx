@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -44,6 +44,7 @@ const dateTime = (value?: string | null) =>
   value ? new Date(value).toLocaleString("es-AR") : "Sin registrar";
 const person = (value?: { nombre: string; apellido: string } | null) =>
   value ? `${value.nombre} ${value.apellido}` : "Sin asignar";
+const evidenceFilename = (reference: string) => reference.split("/").pop() || reference;
 
 export default function ActividadDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -72,6 +73,40 @@ export default function ActividadDetailPage() {
     queryFn: () => actividadesApi.getById(id!),
     enabled: !!id,
   });
+  const [photoPreviews, setPhotoPreviews] = useState<Array<{ filename: string; url: string }>>([]);
+  const [selectedPhoto, setSelectedPhoto] = useState<{ filename: string; url: string } | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const created: Array<{ filename: string; url: string }> = [];
+    const photos = (activity.data?.evidencias || []).filter((item) => item.tipo === "FOTO");
+    setPhotoPreviews([]);
+    setSelectedPhoto(null);
+    setPhotoError(null);
+    if (!id || photos.length === 0) return () => undefined;
+
+    Promise.all(photos.map(async (item) => {
+      const filename = evidenceFilename(item.referencia);
+      const blob = await actividadesApi.getEvidencePhoto(id, filename);
+      const preview = { filename, url: URL.createObjectURL(blob) };
+      created.push(preview);
+      return preview;
+    }))
+      .then((previews) => {
+        if (cancelled) previews.forEach((preview) => URL.revokeObjectURL(preview.url));
+        else setPhotoPreviews(previews);
+      })
+      .catch(() => {
+        created.forEach((preview) => URL.revokeObjectURL(preview.url));
+        if (!cancelled) setPhotoError("No se pudieron recuperar las fotografías");
+      });
+
+    return () => {
+      cancelled = true;
+      created.forEach((preview) => URL.revokeObjectURL(preview.url));
+    };
+  }, [activity.data?.evidencias, id]);
   const invalidate = async (updated?: ActividadTecnica) => {
     if (updated)
       queryClient.setQueryData([...activityKey, updated.id], updated);
@@ -327,6 +362,23 @@ export default function ActividadDetailPage() {
                   ))}
                 </List>
               )}
+              {photoError && <Alert severity="error" sx={{ mt: 2 }}>{photoError}</Alert>}
+              {photoPreviews.length > 0 && (
+                <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 2 }}>
+                  {photoPreviews.map((preview) => (
+                    <Box
+                      key={preview.filename}
+                      component="button"
+                      type="button"
+                      onClick={() => setSelectedPhoto(preview)}
+                      aria-label={`Ver fotografía ${preview.filename}`}
+                      sx={{ border: 0, p: 0, background: "none", cursor: "pointer" }}
+                    >
+                      <Box component="img" src={preview.url} alt={`Evidencia ${preview.filename}`} sx={{ width: 96, height: 96, objectFit: "cover", borderRadius: 1 }} />
+                    </Box>
+                  ))}
+                </Box>
+              )}
             </CardContent>
           </Card>
           <Card sx={{ mt: 3 }}>
@@ -355,6 +407,15 @@ export default function ActividadDetailPage() {
           </Card>
         </Grid>
       </Grid>
+      <Dialog open={!!selectedPhoto} onClose={() => setSelectedPhoto(null)} maxWidth="md">
+        <DialogTitle>Fotografía de evidencia</DialogTitle>
+        <DialogContent>
+          {selectedPhoto && <Box component="img" src={selectedPhoto.url} alt={`Evidencia ${selectedPhoto.filename}`} sx={{ maxWidth: "100%", display: "block" }} />}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setSelectedPhoto(null)}>Cerrar</Button>
+        </DialogActions>
+      </Dialog>
       <Dialog
         open={!!locationAction}
         onClose={() => setLocationAction(null)}

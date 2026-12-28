@@ -13,12 +13,14 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { inspeccionesApi } from '../../src/api/inspecciones';
+import { captureActivityLocation } from '../../src/api/location';
 import Card from '../../src/components/Card';
 import Button from '../../src/components/Button';
 import StatusBadge from '../../src/components/StatusBadge';
 import Loading from '../../src/components/Loading';
 import { colors, spacing, fontSize, borderRadius } from '../../src/constants/theme';
 import type { CumplimientoItem, InspeccionItem } from '../../src/types';
+import { canStartInspection, startInspectionIfPending } from '../../src/domain/mobileBehaviors';
 
 const cumplimientoOptions: { value: CumplimientoItem; label: string; icon: string; color: string }[] = [
   { value: 'CUMPLE', label: 'Cumple', icon: 'checkmark-circle', color: colors.success },
@@ -66,7 +68,7 @@ export default function InspeccionDetailScreen() {
   });
 
   const finalizarMutation = useMutation({
-    mutationFn: () => inspeccionesApi.finalizar(id!, observacionesFinal),
+    mutationFn: async () => inspeccionesApi.finalizar(id!, observacionesFinal, await captureActivityLocation()),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['inspeccion', id] });
       queryClient.invalidateQueries({ queryKey: ['inspecciones'] });
@@ -76,6 +78,16 @@ export default function InspeccionDetailScreen() {
     onError: () => {
       Alert.alert('Error', 'No se pudo finalizar la inspeccion');
     },
+  });
+
+  const iniciarMutation = useMutation({
+    mutationFn: () => startInspectionIfPending(inspeccion?.estado || 'COMPLETADA', async () => inspeccionesApi.iniciar(id!, await captureActivityLocation())),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['inspeccion', id] });
+      queryClient.invalidateQueries({ queryKey: ['inspecciones'] });
+      Alert.alert('Éxito', 'Inspección iniciada correctamente');
+    },
+    onError: () => Alert.alert('Error', 'No se pudo iniciar la inspección'),
   });
 
   const handleCumplimiento = (item: InspeccionItem, cumplimiento: CumplimientoItem) => {
@@ -113,6 +125,7 @@ export default function InspeccionDetailScreen() {
   const totalItems = inspeccion.items?.length || 0;
   const progreso = totalItems > 0 ? Math.round((itemsCompletados / totalItems) * 100) : 0;
   const isEditable = inspeccion.estado === 'EN_PROGRESO';
+  const canStart = canStartInspection(inspeccion.estado);
 
   return (
     <View style={styles.container}>
@@ -137,6 +150,17 @@ export default function InspeccionDetailScreen() {
         </Card>
 
         {/* Acciones rapidas */}
+        {canStart && (
+          <View style={styles.quickActions}>
+            <Button
+              title="Iniciar Inspección"
+              onPress={() => iniciarMutation.mutate()}
+              loading={iniciarMutation.isPending}
+              style={styles.actionButton}
+            />
+          </View>
+        )}
+
         {isEditable && (
           <View style={styles.quickActions}>
             <Button

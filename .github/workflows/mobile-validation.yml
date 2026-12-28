@@ -1,0 +1,70 @@
+name: SEH Mobile validation
+
+on:
+  pull_request:
+    paths:
+      - "mobile/**"
+      - "docs/SEH_MOBILE_FASE1.md"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/mobile-validation.yml"
+  push:
+    branches:
+      - feature/demo-online
+      - "feat/mobile-*"
+    paths:
+      - "mobile/**"
+      - "docs/SEH_MOBILE_FASE1.md"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/mobile-validation.yml"
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Verify React Native asset registry resolution
+        run: |
+          node -e "console.log(require.resolve('@react-native/assets-registry/registry.js', { paths: ['./mobile'] }))"
+      - name: Expo Doctor
+        working-directory: mobile
+        run: pnpm dlx expo-doctor@1.21.9
+      - name: Typecheck mobile
+        run: pnpm --filter seh-mobile typecheck
+      - name: Run mobile contracts
+        run: pnpm --filter seh-mobile test:contracts
+      - name: Run mobile behavior tests
+        run: pnpm --filter seh-mobile test:behavior
+      - name: Lint mobile
+        run: pnpm --filter seh-mobile lint
+      - name: Export Android bundle
+        run: pnpm --filter seh-mobile exec expo export --platform android
+      - name: Generate Android native project
+        working-directory: mobile
+        run: pnpm exec expo prebuild --platform android --no-install
+      - name: Make Gradle wrapper executable
+        working-directory: mobile/android
+        run: chmod +x gradlew
+      - name: Run Android Release JavaScript bundle task
+        working-directory: mobile/android
+        run: ./gradlew :app:createBundleReleaseJsAndAssets --no-daemon --stacktrace
+      - name: Compile Android Release APK
+        working-directory: mobile/android
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
