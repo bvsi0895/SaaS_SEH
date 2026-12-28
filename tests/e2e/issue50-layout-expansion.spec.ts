@@ -18,9 +18,16 @@ test('el contenido se expande al ocultar el menú sin desmontar la pantalla', as
   const main = page.getByRole('main');
   const menu = page.getByRole('button', { name: /menú lateral/ });
   const openWidth = (await main.boundingBox())?.width || 0;
+  const isMobile = (page.viewportSize()?.width || 0) < 900;
+  await expect(menu).toHaveAttribute('aria-expanded', isMobile ? 'false' : 'true');
   await menu.click();
   await expect(main).toBeVisible();
-  const closedWidth = (await main.boundingBox())?.width || 0;
-  expect(closedWidth).toBeGreaterThan(openWidth);
+  await expect(menu).toHaveAttribute('aria-expanded', isMobile ? 'true' : 'false');
+  const toggledWidth = (await main.boundingBox())?.width || 0;
+  if (isMobile) {
+    expect(Math.abs(toggledWidth - openWidth)).toBeLessThanOrEqual(1);
+  } else {
+    expect(toggledWidth).toBeGreaterThan(openWidth);
+  }
   await expect(page.getByLabel('Descripción')).toBeVisible();
 });
