@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test';
+
+const user = {
+  id: 'map-user', email: 'map@seh.local', nombre: 'Mapa', apellido: 'E2E',
+  rol: 'ADMIN_EMPRESA', activo: true, empresaId: 'map-company',
+};
+const context = [{
+  organizacionId: 'map-org', organizacionEmpresaId: 'map-context', empresaId: 'map-company',
+  organizacionMiembroId: 'map-member', accesoEmpresaId: 'map-access',
+  organizacionNombre: 'Consultora mapa', empresaNombre: 'Empresa mapa',
+}];
+
+test('abre el mapa GPS modal desde visitas, inspecciones y hallazgos', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('accessToken', 'map-token'));
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const json = (body: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+    if (route.request().resourceType() === 'script') return route.continue();
+    if (url.pathname.endsWith('/auth/me')) return json(user);
+    if (url.pathname.endsWith('/auth/contextos')) return json(context);
+    if (url.pathname.endsWith('/auth/establecimientos')) return json([]);
+    if (url.pathname.endsWith('/usuarios/tecnicos')) return json([]);
+    if (url.pathname.includes('/saas-admin/planes')) return json([]);
+    if (url.pathname.endsWith('/usuarios/responsables-resolucion')) return json([]);
+    if (url.pathname === '/api/actividades-tecnicas/activity-52') return json({
+      id: 'activity-52', tipo: 'RELEVAMIENTO', estado: 'FINALIZADA', fechaProgramada: null,
+      inicio: '2026-12-10T13:00:00.000Z', fin: '2026-12-10T14:00:00.000Z', fuenteRegistro: 'MOVIL',
+      establecimientoId: 'est-52', tecnicoId: 'tech-52', creadoPorId: 'map-user', inspeccionId: null,
+      establecimiento: { id: 'est-52', nombre: 'Planta mapa' }, tecnico: { id: 'tech-52', nombre: 'Técnico', apellido: 'Mapa' },
+      ubicaciones: [{ id: 'location-52', momento: 'FIN', latitud: -34.6037, longitud: -58.3816, precisionMetros: 8, origen: 'GPS', estadoVerificacion: 'VERIFICADA', excepcion: null, registradoEn: '2026-12-10T14:00:00.000Z' }],
+      evidencias: [],
+    });
+    if (url.pathname === '/api/inspecciones/inspection-52') return json({
+      id: 'inspection-52', sector: 'Sector mapa', estado: 'COMPLETADA', fechaHoraInicio: '2026-12-10T13:00:00.000Z',
+      fechaHoraFin: '2026-12-10T14:00:00.000Z', empresaId: 'map-company', usuarioId: 'map-user', creadoPorId: 'map-user',
+      asignadoAId: 'map-user', checklistId: 'check-52', establecimientoId: 'est-52', latitud: -34.6037, longitud: -58.3816,
+      createdAt: '2026-12-10T12:00:00.000Z', updatedAt: '2026-12-10T14:00:00.000Z',
+      checklist: { id: 'check-52', nombre: 'Checklist mapa' }, creadoPor: user, asignadoA: user, usuario: user, items: [], hallazgos: [],
+    });
+    if (url.pathname === '/api/hallazgos/hallazgo-52') return json({
+      id: 'hallazgo-52', titulo: 'Hallazgo mapa', descripcion: 'Hallazgo de prueba', nivelRiesgo: 'MEDIO', estado: 'PENDIENTE',
+      ubicacionTexto: 'Sector mapa', fotosUrls: null, inspeccionId: 'inspection-52', createdAt: '2026-12-10T14:00:00.000Z', updatedAt: '2026-12-10T14:00:00.000Z',
+      accionesCorrectivas: [], historial: [], inspeccion: {
+        id: 'inspection-52', sector: 'Sector mapa', estado: 'COMPLETADA', empresaId: 'map-company', organizacionEmpresaId: 'map-context',
+        establecimientoId: 'est-52', latitud: -34.6037, longitud: -58.3816, asignadoA: user, usuario: user, checklist: { id: 'check-52', nombre: 'Checklist mapa' },
+      },
+    });
+    return json([]);
+  });
+
+  const openMap = async (path: string, title: string) => {
+    await page.goto(path);
+    const mapButton = page.getByRole('button', { name: 'Ver ubicación GPS' });
+    await expect(mapButton).toBeVisible();
+    await mapButton.click();
+    await expect(page.getByRole('dialog')).toContainText(title);
+    await expect(page.getByTitle(title)).toBeVisible();
+    await page.getByRole('button', { name: 'Cerrar mapa' }).click();
+  };
+
+  await openMap('/actividades/activity-52', 'Última ubicación registrada');
+  await openMap('/inspecciones/inspection-52', 'Ubicación GPS de la inspección');
+  await openMap('/hallazgos/hallazgo-52', 'Ubicación GPS del hallazgo');
+});

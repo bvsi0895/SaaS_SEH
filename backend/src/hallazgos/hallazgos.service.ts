@@ -218,6 +218,8 @@ export class HallazgosService {
             empresaId: true,
             organizacionEmpresaId: true,
             establecimientoId: true,
+            latitud: true,
+            longitud: true,
             checklist: { select: { id: true, nombre: true } },
             asignadoA: { select: { id: true, nombre: true, apellido: true } },
             usuario: { select: { id: true, nombre: true, apellido: true } },

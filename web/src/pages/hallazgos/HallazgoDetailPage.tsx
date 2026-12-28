@@ -34,6 +34,7 @@ import { getQueryScope, invalidateActionQueries, invalidateFindingQueries, query
 import { usuariosApi } from '../../api/usuarios';
 import PageHeader from '../../components/common/PageHeader';
 import StatusChip from '../../components/common/StatusChip';
+import LocationMapDialog from '../../components/common/LocationMapDialog';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { DatePicker } from '@mui/x-date-pickers';
@@ -333,6 +334,16 @@ export default function HallazgoDetailPage() {
                     {hallazgo.inspeccion?.sector || '-'}
                   </Typography>
                 </Box>
+
+                {hallazgo.inspeccion?.latitud != null && hallazgo.inspeccion.longitud != null && (
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">Ubicación GPS de la inspección</Typography>
+                      <Typography variant="body2">{hallazgo.inspeccion.latitud}, {hallazgo.inspeccion.longitud}</Typography>
+                    </Box>
+                    <LocationMapDialog latitude={hallazgo.inspeccion.latitud} longitude={hallazgo.inspeccion.longitud} title="Ubicación GPS del hallazgo" />
+                  </Box>
+                )}
 
                 <Box>
                   <Typography variant="caption" color="text.secondary">
