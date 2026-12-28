@@ -5,8 +5,8 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
 const sharp = require("sharp") as any;
 import {
@@ -689,6 +689,22 @@ export class ActividadesTecnicasService {
       await unlink(filePath).catch(() => undefined);
       throw error;
     }
+  }
+
+  async getEvidencePhoto(
+    id: string,
+    filename: string,
+    context: ActivityContext,
+  ) {
+    const activity = await this.getActivity(id, context);
+    const safeFilename = basename(filename);
+    const evidence = activity.evidencias.find(
+      (item) => item.tipo === "FOTO" && basename(item.referencia) === safeFilename,
+    );
+    if (!evidence) throw new NotFoundException("Evidencia fotográfica no encontrada");
+
+    const uploadDir = join(process.cwd(), process.env.UPLOAD_DIR || "./uploads", "actividades-tecnicas");
+    return readFile(join(uploadDir, safeFilename));
   }
 }
 

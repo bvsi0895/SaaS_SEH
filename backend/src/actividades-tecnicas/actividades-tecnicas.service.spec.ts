@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException } from "@nestjs/common";
-import { readFile, rm } from "fs/promises";
+import { mkdir, readFile, rm, writeFile } from "fs/promises";
 const sharp = require("sharp") as any;
 import {
   EstadoActividadTecnica,
@@ -334,6 +334,32 @@ describe("ActividadesTecnicasService", () => {
         { ...uploadContext, empresaId: "empresa-ajena", organizacionEmpresaId: "relation-ajena" },
       )).rejects.toThrow("Actividad técnica no encontrada");
       expect(prisma.actividadTecnicaEvidencia.create).not.toHaveBeenCalled();
+    });
+
+    it("recupera la fotografía sólo dentro del contexto autorizado", async () => {
+      const { service, prisma } = makeService();
+      const filename = "activity-a-authorized.webp";
+      const stored = await sharp({ create: { width: 32, height: 24, channels: 3, background: "green" } }).webp().toBuffer();
+      await mkdir(`${uploadDir}/actividades-tecnicas`, { recursive: true });
+      await writeFile(`${uploadDir}/actividades-tecnicas/${filename}`, stored);
+      prisma.actividadTecnica.findFirst.mockResolvedValue({
+        ...activity,
+        evidencias: [{ id: "evidence-a", tipo: "FOTO", referencia: `/api/actividades-tecnicas/activity-a/evidencias/${filename}` }],
+      });
+
+      await expect(service.getEvidencePhoto("activity-a", filename, uploadContext)).resolves.toEqual(stored);
+
+      prisma.actividadTecnica.findFirst.mockResolvedValue(null);
+      await expect(service.getEvidencePhoto("activity-a", filename, { ...uploadContext, empresaId: "empresa-ajena" }))
+        .rejects.toThrow("Actividad técnica no encontrada");
+    });
+
+    it("no recupera una referencia que no pertenece a la actividad", async () => {
+      const { service, prisma } = makeService();
+      prisma.actividadTecnica.findFirst.mockResolvedValue({ ...activity, evidencias: [] });
+
+      await expect(service.getEvidencePhoto("activity-a", "other.webp", uploadContext))
+        .rejects.toThrow("Evidencia fotográfica no encontrada");
     });
   });
 });

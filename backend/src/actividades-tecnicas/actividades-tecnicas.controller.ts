@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Res,
   Query,
   UploadedFile,
   UseInterceptors,
@@ -13,6 +14,7 @@ import {
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { memoryStorage } from "multer";
+import type { Response } from "express";
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -125,6 +127,29 @@ export class ActividadesTecnicasController {
       usuarioId,
       rol,
     });
+  }
+
+  @Get(":id/evidencias/:filename")
+  @ApiOperation({ summary: "Obtener fotografía autorizada de una actividad técnica" })
+  getEvidencePhoto(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("filename") filename: string,
+    @CurrentUser("organizacionId") organizacionId: string,
+    @CurrentUser("empresaId") empresaId: string,
+    @CurrentUser("organizacionEmpresaId") organizacionEmpresaId: string,
+    @CurrentUser("accesoEmpresaId") accesoEmpresaId: string,
+    @CurrentUser("id") usuarioId: string,
+    @CurrentUser("rol") rol: Rol,
+    @Res() response: Response,
+  ) {
+    return this.service.getEvidencePhoto(id, filename, {
+      organizacionId,
+      empresaId,
+      organizacionEmpresaId,
+      accesoEmpresaId,
+      usuarioId,
+      rol,
+    }).then((photo) => response.type(filename).send(photo));
   }
 
   @Post(":id/iniciar")
