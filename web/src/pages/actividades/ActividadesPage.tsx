@@ -19,8 +19,6 @@ import {
   type GridRenderCellParams,
 } from "@mui/x-data-grid";
 import { Visibility as ViewIcon } from "@mui/icons-material";
-import { format } from "date-fns";
-import { es } from "date-fns/locale";
 import PageHeader from "../../components/common/PageHeader";
 import StatusChip from "../../components/common/StatusChip";
 import { actividadesApi } from "../../api/actividades";
@@ -33,6 +31,7 @@ import type {
   EstadoActividadTecnica,
   TipoActividadTecnica,
 } from "../../types";
+import { formatOperationalDateTime } from "../../utils/operationalDates";
 
 const typeLabels: Record<TipoActividadTecnica, string> = {
   INSPECCION: "Inspección",
@@ -51,7 +50,7 @@ const sourceLabels = {
   API: "API",
 };
 const displayDate = (value?: string | null) =>
-  value ? format(new Date(value), "dd/MM/yyyy HH:mm", { locale: es }) : "-";
+  formatOperationalDateTime(value);
 
 export default function ActividadesPage() {
   const navigate = useNavigate();
@@ -82,8 +81,8 @@ export default function ActividadesPage() {
   });
 
   const technicians = useQuery({
-    queryKey: ["usuarios", "tecnicos", activeContextId, user?.id, user?.rol],
-    queryFn: usuariosApi.getTecnicos,
+    queryKey: ["usuarios", "responsables-operativos", activeContextId, user?.id, user?.rol],
+    queryFn: () => usuariosApi.getResponsablesOperativos(),
     enabled: !!activeContextId && !isTechnician,
   });
   const activities = useQuery({
@@ -141,7 +140,7 @@ export default function ActividadesPage() {
     },
     {
       field: "tecnico",
-      headerName: "Técnico",
+       headerName: "Profesional responsable",
       minWidth: 170,
       flex: 1,
       valueGetter: (params) => personName(params.row.tecnico),
@@ -270,7 +269,7 @@ export default function ActividadesPage() {
                 >
                   <MenuItem value="">Todos</MenuItem>
                   {technicians.data
-                    ?.filter((item) => item.activo && item.rol === "TECNICO")
+                     ?.filter((item) => item.activo && ["TECNICO", "SUPERVISOR", "ADMIN_EMPRESA"].includes(item.rol))
                     .map((item) => (
                       <MenuItem key={item.id} value={item.id}>
                         {item.nombre} {item.apellido}

@@ -73,6 +73,18 @@ export class UsuariosController {
     return this.usuariosService.findResolutionResponsibles(empresaId, organizacionEmpresaId, establecimientoId);
   }
 
+  @Get('responsables-operativos')
+  @Roles(Rol.ADMIN_EMPRESA, Rol.SUPERVISOR)
+  @ApiOperation({ summary: 'Listar profesionales habilitados para visitas y actividades' })
+  @ApiQuery({ name: 'establecimientoId', required: false })
+  async findOperationalResponsibles(
+    @CurrentUser('empresaId') empresaId: string,
+    @CurrentUser('organizacionEmpresaId') organizacionEmpresaId: string,
+    @Query('establecimientoId') establecimientoId?: string,
+  ) {
+    return this.usuariosService.findResolutionResponsibles(empresaId, organizacionEmpresaId, establecimientoId);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Obtener usuario por ID' })
   @ApiResponse({ status: 200, description: 'Usuario encontrado' })

@@ -181,7 +181,7 @@ test("muestra actividades móviles y preserva el filtro de contexto multiempresa
   await page.goto("/actividades/nueva");
   await page.getByLabel("Establecimiento").click();
   await page.getByRole("option", { name: /Planta Sur/ }).click();
-  await page.getByLabel("Técnico responsable").click();
+  await page.getByLabel("Profesional responsable").click();
   await page.getByRole("option", { name: "Técnico E2E" }).click();
   await page.getByLabel("Fecha y hora programada").fill("2026-12-20T10:30");
   await page.getByLabel("Descripción").fill("Visita programada desde la web");

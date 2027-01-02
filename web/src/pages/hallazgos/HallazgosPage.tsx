@@ -14,8 +14,6 @@ import {
 } from '@mui/material';
 import { DataGrid, GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
 import { Visibility as ViewIcon } from '@mui/icons-material';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
 import { hallazgosApi } from '../../api/hallazgos';
 import PageHeader from '../../components/common/PageHeader';
 import StatusChip from '../../components/common/StatusChip';
@@ -24,6 +22,7 @@ import type { Hallazgo } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
 import EstablishmentSelector from '../../components/common/EstablishmentSelector';
 import { getQueryScope, queryKeys } from '../../queryKeys';
+import { formatOperationalDate } from '../../utils/operationalDates';
 import { getDisplayedLocation, getLegacyLocationCoordinates } from '../../utils/locationDisplay';
 
 const getPhotoCount = (fotosUrls?: string) => {
@@ -160,7 +159,7 @@ export default function HallazgosPage() {
       headerName: 'Fecha',
       width: 130,
       valueFormatter: (params) =>
-        format(new Date(params.value), 'dd/MM/yyyy', { locale: es }),
+        formatOperationalDate(params.value),
     },
     {
       field: 'evidencias',

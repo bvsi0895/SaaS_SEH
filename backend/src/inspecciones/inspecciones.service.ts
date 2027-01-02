@@ -24,7 +24,7 @@ export class InspeccionesService {
 
   private readonly listInclude = {
     checklist: { select: { id: true, nombre: true, tipo: true } },
-    establecimiento: { select: { id: true, nombre: true, codigo: true } },
+    establecimiento: { select: { id: true, nombre: true, codigo: true, latitud: true, longitud: true, radioMetros: true } },
     creadoPor: { select: { id: true, nombre: true, apellido: true, email: true } },
     asignadoA: { select: { id: true, nombre: true, apellido: true, email: true, rol: true } },
     usuario: { select: { id: true, nombre: true, apellido: true, email: true } },
@@ -33,7 +33,7 @@ export class InspeccionesService {
 
   private readonly detailInclude = {
     checklist: { include: { items: { orderBy: { orden: 'asc' as const } } } },
-    establecimiento: { select: { id: true, nombre: true, codigo: true } },
+    establecimiento: { select: { id: true, nombre: true, codigo: true, latitud: true, longitud: true, radioMetros: true } },
     creadoPor: { select: { id: true, nombre: true, apellido: true, email: true } },
     asignadoA: { select: { id: true, nombre: true, apellido: true, email: true, rol: true } },
     usuario: { select: { id: true, nombre: true, apellido: true, email: true } },
@@ -72,7 +72,7 @@ export class InspeccionesService {
     if (establecimientoId) {
       const establishment = await this.prisma.establecimiento?.findFirst?.({ where: { id: establecimientoId, empresaId }, select: { latitud: true, longitud: true, radioMetros: true } });
       const { isWithinPerimeter } = await import('../common/location/perimeter');
-      const inside = isWithinPerimeter(location.latitud!, location.longitud!, establishment?.latitud, establishment?.longitud, establishment?.radioMetros);
+      const inside = isWithinPerimeter(location.latitud!, location.longitud!, establishment?.latitud, establishment?.longitud, establishment?.radioMetros, location.precisionMetros);
       if (inside !== null) estadoVerificacion = inside ? 'VERIFICADA' : 'FUERA_DE_PERIMETRO';
     }
     return { latitud: location.latitud, longitud: location.longitud, precisionMetros: location.precisionMetros, ubicacionRegistradaEn: registeredAt, ubicacionExcepcion: null, estadoVerificacion };
@@ -212,6 +212,12 @@ export class InspeccionesService {
     if (asignadoAId !== usuarioId) await this.assertAuthorizedAssignee(asignadoAId, empresaId, organizacionEmpresaId, dto.establecimientoId);
 
     const estado = asignadoAId === usuarioId ? EstadoInspeccion.EN_PROGRESO : EstadoInspeccion.PENDIENTE;
+    const hasLocationInput = dto.latitud !== undefined || dto.longitud !== undefined || !!dto.excepcion;
+    const startLocation = estado === EstadoInspeccion.EN_PROGRESO
+      ? hasLocationInput
+        ? await this.inspectionLocationData(dto.establecimientoId, empresaId, dto)
+        : { latitud: null, longitud: null, precisionMetros: null, ubicacionRegistradaEn: new Date(), ubicacionExcepcion: 'No se recibió ubicación del dispositivo', estadoVerificacion: 'NO_DISPONIBLE' as const }
+      : null;
     return this.prisma.inspeccion.create({
       data: {
         checklistId: dto.checklistId,
@@ -228,6 +234,12 @@ export class InspeccionesService {
         ubicacionTexto: dto.ubicacionTexto,
         latitud: dto.latitud,
         longitud: dto.longitud,
+        inicioLatitud: startLocation?.latitud,
+        inicioLongitud: startLocation?.longitud,
+        inicioPrecisionMetros: startLocation?.precisionMetros,
+        inicioUbicacionRegistradaEn: startLocation?.ubicacionRegistradaEn,
+        inicioUbicacionExcepcion: startLocation?.ubicacionExcepcion,
+        inicioEstadoVerificacion: startLocation?.estadoVerificacion,
         estado,
         items: { create: checklist.items.map((item) => ({ checklistItemId: item.id, cumplimiento: CumplimientoItem.PENDIENTE })) },
       },

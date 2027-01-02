@@ -40,6 +40,7 @@ import {
 import { dashboardApi } from '../../api/dashboard';
 import { queryKeys } from '../../queryKeys';
 import { formatCommercialDate } from '../../utils/commercialDates';
+import { formatOperationalDate } from '../../utils/operationalDates';
 import { reportesApi } from '../../api/reportes';
 import PageHeader from '../../components/common/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
@@ -509,7 +510,7 @@ export default function DashboardPage() {
                       </ListItemAvatar>
                       <ListItemText
                         primary={item.descripcion}
-                        secondary={`${item.usuario} - ${new Date(item.fecha).toLocaleDateString()}`}
+                        secondary={`${item.usuario} - ${formatOperationalDate(item.fecha)}`}
                       />
                     </ListItem>
                   ))

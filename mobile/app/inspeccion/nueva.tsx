@@ -12,6 +12,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { checklistsApi } from '../../src/api/checklists';
 import { inspeccionesApi } from '../../src/api/inspecciones';
+import { captureActivityLocation } from '../../src/api/location';
 import { establecimientosApi } from '../../src/api/establecimientos';
 import Card from '../../src/components/Card';
 import Input from '../../src/components/Input';
@@ -49,7 +50,10 @@ export default function NuevaInspeccionScreen() {
   });
 
   const createMutation = useMutation({
-    mutationFn: inspeccionesApi.create,
+    mutationFn: async (data: Parameters<typeof inspeccionesApi.create>[0]) => {
+      const location = await captureActivityLocation();
+      return inspeccionesApi.create({ ...data, ...location });
+    },
     onSuccess: (inspeccion) => {
       queryClient.invalidateQueries({ queryKey: ['inspecciones'] });
       router.replace(`/inspeccion/${inspeccion.id}`);

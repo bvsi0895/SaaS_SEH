@@ -17,8 +17,7 @@ import {
   PlayArrow as IniciarIcon,
   CheckCircle as ResolverIcon,
 } from '@mui/icons-material';
-import { format, isPast } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { isPast } from 'date-fns';
 import { accionesApi } from '../../api/acciones';
 import PageHeader from '../../components/common/PageHeader';
 import StatusChip from '../../components/common/StatusChip';
@@ -26,6 +25,7 @@ import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { getQueryScope, invalidateActionQueries, queryKeys } from '../../queryKeys';
+import { formatOperationalDate } from '../../utils/operationalDates';
 
 export default function AccionDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -104,7 +104,7 @@ export default function AccionDetailPage() {
       {isVencida && (
         <Alert severity="error" sx={{ mb: 3 }}>
           Esta accion correctiva esta vencida. La fecha de compromiso era el{' '}
-          {format(new Date(accion.fechaCompromiso), "dd/MM/yyyy", { locale: es })}.
+          {formatOperationalDate(accion.fechaCompromiso)}.
         </Alert>
       )}
 
@@ -162,9 +162,7 @@ export default function AccionDetailPage() {
                     variant="body2"
                     color={isVencida ? 'error' : 'inherit'}
                   >
-                    {format(new Date(accion.fechaCompromiso), "dd/MM/yyyy", {
-                      locale: es,
-                    })}
+                    {formatOperationalDate(accion.fechaCompromiso)}
                   </Typography>
                 </Box>
 
@@ -174,9 +172,7 @@ export default function AccionDetailPage() {
                       Fecha de Cierre
                     </Typography>
                     <Typography variant="body2">
-                      {format(new Date(accion.fechaCierre), "dd/MM/yyyy", {
-                        locale: es,
-                      })}
+                      {formatOperationalDate(accion.fechaCierre)}
                     </Typography>
                   </Box>
                 )}

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate, Navigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -48,7 +48,7 @@ export default function NuevaActividadPage() {
   const [form, setForm] = useState({
     tipo: "RELEVAMIENTO" as TipoActividadTecnica,
     establecimientoId: "",
-    tecnicoId: "",
+    tecnicoId: user?.id || "",
     fechaProgramada: "",
     responsableSectorNombre: "",
     responsableSectorCargo: "",
@@ -63,10 +63,16 @@ export default function NuevaActividadPage() {
     enabled: !!activeContextId,
   });
   const technicians = useQuery({
-    queryKey: ["usuarios", "tecnicos", activeContextId, user?.id, user?.rol],
-    queryFn: usuariosApi.getTecnicos,
-    enabled: !!activeContextId,
+    queryKey: ["usuarios", "responsables-operativos", activeContextId, user?.id, user?.rol],
+    queryFn: () => usuariosApi.getResponsablesOperativos(),
+    enabled: !!activeContextId && user?.rol !== "TECNICO",
   });
+
+  useEffect(() => {
+    if (user?.id && !form.tecnicoId) {
+      setForm((current) => ({ ...current, tecnicoId: user.id }));
+    }
+  }, [form.tecnicoId, user?.id]);
 
   const createMutation = useMutation({
     mutationFn: (data: CreateActividadTecnicaDto) =>
@@ -79,7 +85,7 @@ export default function NuevaActividadPage() {
         [...activityKey, activity.id],
         activity,
       );
-      showSuccess("Visita programada y técnico asignado");
+      showSuccess("Visita programada y profesional asignado");
       navigate(`/actividades/${activity.id}`);
     },
     onError: (requestError: any) => {
@@ -93,15 +99,13 @@ export default function NuevaActividadPage() {
     },
   });
 
-  if (user?.rol === "TECNICO") return <Navigate to="/actividades" replace />;
-
   const update = (field: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [field]: value }));
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
     if (!form.establecimientoId || !form.tecnicoId) {
-      setError("Seleccioná el establecimiento y el técnico responsable.");
+      setError("Seleccioná el establecimiento y el profesional responsable.");
       return;
     }
     createMutation.mutate({
@@ -131,7 +135,7 @@ export default function NuevaActividadPage() {
     <Box>
       <PageHeader
         title="Programar visita técnica"
-        subtitle="Asigná la actividad al técnico autorizado del establecimiento"
+        subtitle="Asigná la actividad al profesional autorizado del establecimiento"
         breadcrumbs={[
           { label: "Visitas y actividades", path: "/actividades" },
           { label: "Nueva visita" },
@@ -195,13 +199,18 @@ export default function NuevaActividadPage() {
                   fullWidth
                   select
                   required
-                  label="Técnico responsable"
+                  label="Profesional responsable"
                   value={form.tecnicoId}
                   onChange={(event) => update("tecnicoId", event.target.value)}
                   disabled={technicians.isLoading}
                 >
+                  {user?.rol === "TECNICO" && user && (
+                    <MenuItem value={user.id}>
+                      {user.nombre} {user.apellido} (yo)
+                    </MenuItem>
+                  )}
                   {technicians.data
-                    ?.filter((item) => item.activo && item.rol === "TECNICO")
+                    ?.filter((item) => item.activo && ["TECNICO", "SUPERVISOR", "ADMIN_EMPRESA"].includes(item.rol))
                     .map((item) => (
                       <MenuItem key={item.id} value={item.id}>
                         {item.nombre} {item.apellido}

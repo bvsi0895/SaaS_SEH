@@ -46,7 +46,8 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      const { confirmPassword, ...registerData } = data;
+      const registerData = { ...data };
+      delete registerData.confirmPassword;
       await registerUser(registerData);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al registrarse');

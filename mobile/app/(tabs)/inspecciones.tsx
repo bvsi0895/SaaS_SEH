@@ -8,6 +8,7 @@ import Button from '../../src/components/Button';
 import StatusBadge from '../../src/components/StatusBadge';
 import Loading from '../../src/components/Loading';
 import { colors, spacing, fontSize } from '../../src/constants/theme';
+import { formatOperationalDate } from '../../src/utils/operationalDates';
 import type { Inspeccion } from '../../src/types';
 
 export default function InspeccionesScreen() {
@@ -40,7 +41,7 @@ export default function InspeccionesScreen() {
         <View style={styles.cardInfoItem}>
           <Ionicons name="calendar-outline" size={14} color={colors.gray} />
           <Text style={styles.cardInfoText}>
-            {new Date(item.fechaHoraInicio).toLocaleDateString()}
+            {formatOperationalDate(item.fechaHoraInicio)}
           </Text>
         </View>
         {item._count?.hallazgos !== undefined && item._count.hallazgos > 0 && (

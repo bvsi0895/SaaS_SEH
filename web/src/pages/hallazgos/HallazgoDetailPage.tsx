@@ -26,8 +26,7 @@ import {
   LinearProgress,
 } from '@mui/material';
 import { Add as AddIcon, Close as CloseIcon, PhotoLibrary as PhotoLibraryIcon } from '@mui/icons-material';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { formatOperationalDateTime } from '../../utils/operationalDates';
 import { hallazgosApi, ResolverHallazgoDto } from '../../api/hallazgos';
 import { accionesApi, CreateAccionDto } from '../../api/acciones';
 import { getQueryScope, invalidateActionQueries, invalidateFindingQueries, queryKeys } from '../../queryKeys';
@@ -285,7 +284,7 @@ export default function HallazgoDetailPage() {
                   <Typography variant="caption" color="text.secondary">Estado del hallazgo</Typography>
                   <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                     <StatusChip status={hallazgo.estado} type="hallazgo" />
-                    {hallazgo.fechaResolucion && <Typography variant="caption">Resuelto el {format(new Date(hallazgo.fechaResolucion), 'dd/MM/yyyy HH:mm', { locale: es })}</Typography>}
+                    {hallazgo.fechaResolucion && <Typography variant="caption">Resuelto el {formatOperationalDateTime(hallazgo.fechaResolucion)}</Typography>}
                   </Box>
                   {hallazgo.descripcionSolucion && <Typography variant="body2" sx={{ mt: 1 }}>{hallazgo.descripcionSolucion}</Typography>}
                   {(hallazgo.responsableResolucion || hallazgo.responsableResolucionTexto) && (
@@ -353,7 +352,7 @@ export default function HallazgoDetailPage() {
                     Fecha de Deteccion
                   </Typography>
                   <Typography variant="body2">
-                    {format(new Date(hallazgo.createdAt), "dd/MM/yyyy HH:mm", { locale: es })}
+                    {formatOperationalDateTime(hallazgo.createdAt)}
                   </Typography>
                 </Box>
 
@@ -466,11 +465,7 @@ export default function HallazgoDetailPage() {
                     >
                       <ListItemText
                         primary={accion.descripcion}
-                        secondary={`Compromiso: ${format(
-                          new Date(accion.fechaCompromiso),
-                          'dd/MM/yyyy',
-                          { locale: es }
-                        )}`}
+                        secondary={`Compromiso: ${formatOperationalDateTime(accion.fechaCompromiso)}`}
                       />
                       <ListItemSecondaryAction>
                         <StatusChip status={accion.estado} type="estado" />
@@ -486,7 +481,7 @@ export default function HallazgoDetailPage() {
                     {hallazgo.historial.map((evento) => (
                       <ListItem key={evento.id} divider>
                         <ListItemText
-                          primary={`${evento.tipo.replace(/_/g, ' ')} · ${format(new Date(evento.createdAt), 'dd/MM/yyyy HH:mm', { locale: es })}`}
+                          primary={`${evento.tipo.replace(/_/g, ' ')} · ${formatOperationalDateTime(evento.createdAt)}`}
                           secondary={`${evento.descripcion}${evento.responsable ? ` · responsable: ${evento.responsable.nombre} ${evento.responsable.apellido}` : evento.responsableTexto ? ` · responsable: ${evento.responsableTexto}${evento.responsableCargo ? ` (${evento.responsableCargo})` : ''}` : ''}${evento.usuario ? ` · por ${evento.usuario.nombre} ${evento.usuario.apellido}` : ''}`}
                         />
                       </ListItem>

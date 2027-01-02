@@ -2,7 +2,7 @@
   "expo": {
     "name": "SEH Mobile",
     "slug": "seh-mobile",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -30,6 +30,7 @@
         "backgroundColor": "#1976d2"
       },
       "package": "com.seh.mobile",
+      "versionCode": 2,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.ACCESS_FINE_LOCATION",

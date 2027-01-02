@@ -151,7 +151,7 @@ export class UsuariosService {
                 organizacionEmpresaId,
                 activo: true,
                 organizacionEmpresa: { estado: EstadoRelacionEmpresa.ACTIVA },
-                rol: Rol.TECNICO,
+                rol: { in: [Rol.TECNICO, Rol.SUPERVISOR, Rol.ADMIN_EMPRESA] },
               },
             },
           },

@@ -1,5 +1,30 @@
 export const OPERATIONAL_TIME_ZONE = "America/Argentina/Buenos_Aires";
 
+const operationalDateTimeFormatter = new Intl.DateTimeFormat("es-AR", {
+  timeZone: OPERATIONAL_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+const operationalDateFormatter = new Intl.DateTimeFormat("es-AR", {
+  timeZone: OPERATIONAL_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function formatOperationalDateTime(value?: string | Date | null) {
+  return value ? operationalDateTimeFormatter.format(new Date(value)) : "-";
+}
+
+export function formatOperationalDate(value?: string | Date | null) {
+  return value ? operationalDateFormatter.format(new Date(value)) : "-";
+}
+
 type CalendarDate = { year: number; month: number; day: number };
 
 const partsFormatter = new Intl.DateTimeFormat("en-US", {

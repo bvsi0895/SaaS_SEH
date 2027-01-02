@@ -11,6 +11,7 @@ import Button from '../../src/components/Button';
 import StatusBadge from '../../src/components/StatusBadge';
 import Loading from '../../src/components/Loading';
 import { colors, spacing, fontSize, borderRadius } from '../../src/constants/theme';
+import { formatOperationalDate } from '../../src/utils/operationalDates';
 
 export default function HomeScreen() {
   const { user, contextos, activeContextId, selectContext } = useAuth();
@@ -117,7 +118,7 @@ export default function HomeScreen() {
             <View style={styles.inspeccionFooter}>
               <Ionicons name="time-outline" size={14} color={colors.gray} />
               <Text style={styles.inspeccionTime}>
-                {new Date(inspeccion.fechaHoraInicio).toLocaleDateString()}
+                {formatOperationalDate(inspeccion.fechaHoraInicio)}
               </Text>
             </View>
           </Card>

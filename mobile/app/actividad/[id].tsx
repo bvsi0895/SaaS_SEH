@@ -97,7 +97,7 @@ export default function ActividadDetailScreen() {
         <Button title="Cargar fotografía" onPress={() => evidence.mutate()} loading={evidence.isPending} disabled={!capturedEvidenceUri} />
       </Card>
 
-      {!!activity.evidencias?.length && <Card><Text style={styles.sectionTitle}>Evidencias registradas</Text>{activity.evidencias.map((item) => <Text key={item.id} style={styles.evidenceItem}>{item.tipo}: {item.referencia}</Text>)}</Card>}
+      {!!activity.evidencias?.length && <Card><Text style={styles.sectionTitle}>Evidencias registradas</Text>{activity.evidencias.map((item) => <Text key={item.id} style={styles.evidenceItem}>{item.tipo === 'FOTO' ? 'Fotografía adjunta' : 'Evidencia adjunta'}{item.descripcion ? ` · ${item.descripcion}` : ''}</Text>)}</Card>}
       <Button title="Volver a visitas" variant="outline" onPress={() => router.back()} style={styles.back} />
     </ScrollView>
   );
