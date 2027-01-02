@@ -30,8 +30,15 @@ test('abre el mapa GPS modal desde visitas, inspecciones y hallazgos', async ({ 
       ubicaciones: [{ id: 'location-52', momento: 'FIN', latitud: -34.6037, longitud: -58.3816, precisionMetros: 8, origen: 'GPS', estadoVerificacion: 'VERIFICADA', excepcion: null, registradoEn: '2026-12-10T14:00:00.000Z' }],
       evidencias: [],
     });
-    if (url.pathname === '/api/inspecciones/inspection-52') return json({
-      id: 'inspection-52', sector: 'Sector mapa', estado: 'COMPLETADA', fechaHoraInicio: '2026-12-10T13:00:00.000Z',
+    if (url.pathname === '/api/inspecciones/inspection-52' || url.pathname === '/api/inspecciones/inspection-gps-54') return json({
+      id: url.pathname.split('/').pop(), sector: 'Sector mapa', estado: 'COMPLETADA', fechaHoraInicio: '2026-12-10T13:00:00.000Z',
+      fechaProgramada: '2027-01-02T00:00:00.000Z',
+      ...(url.pathname.endsWith('inspection-gps-54') ? {
+        inicioLatitud: -34.60, inicioLongitud: -58.38, inicioPrecisionMetros: 8,
+        inicioUbicacionRegistradaEn: '2026-12-10T13:00:00.000Z', inicioEstadoVerificacion: 'VERIFICADA',
+        finLatitud: -34.61, finLongitud: -58.39, finPrecisionMetros: 10,
+        finUbicacionRegistradaEn: '2026-12-10T14:00:00.000Z', finEstadoVerificacion: 'FUERA_DE_PERIMETRO',
+      } : {}),
       fechaHoraFin: '2026-12-10T14:00:00.000Z', empresaId: 'map-company', usuarioId: 'map-user', creadoPorId: 'map-user',
       asignadoAId: 'map-user', checklistId: 'check-52', establecimientoId: 'est-52', latitud: -34.6037, longitud: -58.3816,
       createdAt: '2026-12-10T12:00:00.000Z', updatedAt: '2026-12-10T14:00:00.000Z',
@@ -66,8 +73,22 @@ test('abre el mapa GPS modal desde visitas, inspecciones y hallazgos', async ({ 
     await page.getByRole('button', { name: 'Cerrar mapa' }).click();
   };
 
-  await openMap('/actividades/activity-52', 'Última ubicación registrada');
-  await openMap('/inspecciones/inspection-52', 'Ubicación GPS de la inspección');
+  await openMap('/actividades/activity-52', 'Fin · ubicación registrada');
+  await openMap('/inspecciones/inspection-52', 'Ubicación histórica de la inspección');
+  await expect(page.getByText('Ubicación histórica', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sin verificar', { exact: true })).toBeVisible();
+  await expect(page.getByText('02/01/2027', { exact: true })).toBeVisible();
+
+  await page.goto('/inspecciones/inspection-gps-54');
+  const maps = page.getByRole('button', { name: 'Ver ubicación GPS' });
+  await expect(maps).toHaveCount(2);
+  await maps.nth(0).click();
+  await expect(page.getByRole('dialog')).toContainText('Ubicación de inicio');
+  await page.getByRole('button', { name: 'Cerrar mapa' }).click();
+  await maps.nth(1).click();
+  await expect(page.getByRole('dialog')).toContainText('Ubicación de finalización');
+  await page.getByRole('button', { name: 'Cerrar mapa' }).click();
+  await expect(page.getByText('02/01/2027', { exact: true })).toBeVisible();
   await openMap('/hallazgos/hallazgo-52', 'Ubicación GPS del hallazgo');
 
   await page.goto('/hallazgos');

@@ -82,7 +82,7 @@ export class UsuariosController {
     @CurrentUser('organizacionEmpresaId') organizacionEmpresaId: string,
     @Query('establecimientoId') establecimientoId?: string,
   ) {
-    return this.usuariosService.findResolutionResponsibles(empresaId, organizacionEmpresaId, establecimientoId);
+    return this.usuariosService.findOperationalResponsibles(empresaId, organizacionEmpresaId, establecimientoId);
   }
 
   @Get(':id')

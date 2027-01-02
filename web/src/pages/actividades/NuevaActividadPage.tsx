@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { serializeOperationalDateTime } from "../../utils/operationalDates";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -48,7 +49,7 @@ export default function NuevaActividadPage() {
   const [form, setForm] = useState({
     tipo: "RELEVAMIENTO" as TipoActividadTecnica,
     establecimientoId: "",
-    tecnicoId: user?.id || "",
+    tecnicoId: "",
     fechaProgramada: "",
     responsableSectorNombre: "",
     responsableSectorCargo: "",
@@ -63,16 +64,25 @@ export default function NuevaActividadPage() {
     enabled: !!activeContextId,
   });
   const technicians = useQuery({
-    queryKey: ["usuarios", "responsables-operativos", activeContextId, user?.id, user?.rol],
-    queryFn: () => usuariosApi.getResponsablesOperativos(),
-    enabled: !!activeContextId && user?.rol !== "TECNICO",
+    queryKey: ["usuarios", "responsables-operativos", activeContextId, user?.id, user?.rol, form.establecimientoId],
+    queryFn: () => usuariosApi.getResponsablesOperativos(form.establecimientoId),
+    enabled: !!activeContextId && !!form.establecimientoId && user?.rol !== "TECNICO",
   });
 
   useEffect(() => {
-    if (user?.id && !form.tecnicoId) {
-      setForm((current) => ({ ...current, tecnicoId: user.id }));
-    }
-  }, [form.tecnicoId, user?.id]);
+    setForm((current) => ({ ...current, establecimientoId: "", tecnicoId: "" }));
+    setError(null);
+  }, [activeContextId, user?.id, user?.rol]);
+
+  const eligibleProfessionals = (technicians.data ?? []).filter(
+    (item) => item.activo && ["TECNICO", "SUPERVISOR", "ADMIN_EMPRESA"].includes(item.rol),
+  );
+  const ownTechnician = user?.rol === "TECNICO";
+  const responsibleAuthorized = !!form.establecimientoId && (
+    ownTechnician
+      ? form.tecnicoId === user?.id
+      : eligibleProfessionals.some((item) => item.id === form.tecnicoId)
+  );
 
   const createMutation = useMutation({
     mutationFn: (data: CreateActividadTecnicaDto) =>
@@ -104,7 +114,7 @@ export default function NuevaActividadPage() {
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!form.establecimientoId || !form.tecnicoId) {
+    if (!responsibleAuthorized) {
       setError("Seleccioná el establecimiento y el profesional responsable.");
       return;
     }
@@ -113,7 +123,7 @@ export default function NuevaActividadPage() {
       establecimientoId: form.establecimientoId,
       tecnicoId: form.tecnicoId,
       ...(form.fechaProgramada
-        ? { fechaProgramada: new Date(form.fechaProgramada).toISOString() }
+        ? { fechaProgramada: serializeOperationalDateTime(form.fechaProgramada) }
         : {}),
       ...(form.responsableSectorNombre.trim()
         ? { responsableSectorNombre: form.responsableSectorNombre.trim() }
@@ -182,7 +192,7 @@ export default function NuevaActividadPage() {
                   label="Establecimiento"
                   value={form.establecimientoId}
                   onChange={(event) =>
-                    update("establecimientoId", event.target.value)
+                    setForm((current) => ({ ...current, establecimientoId: event.target.value, tecnicoId: ownTechnician ? user?.id || "" : "" }))
                   }
                   disabled={establishments.isLoading}
                 >
@@ -202,18 +212,16 @@ export default function NuevaActividadPage() {
                   label="Profesional responsable"
                   value={form.tecnicoId}
                   onChange={(event) => update("tecnicoId", event.target.value)}
-                  disabled={technicians.isLoading}
+                  disabled={!form.establecimientoId || (!ownTechnician && (technicians.isFetching || technicians.isError))}
                 >
                   {user?.rol === "TECNICO" && user && (
                     <MenuItem value={user.id}>
                       {user.nombre} {user.apellido} (yo)
                     </MenuItem>
                   )}
-                  {technicians.data
-                    ?.filter((item) => item.activo && ["TECNICO", "SUPERVISOR", "ADMIN_EMPRESA"].includes(item.rol))
-                    .map((item) => (
+                  {eligibleProfessionals.map((item) => (
                       <MenuItem key={item.id} value={item.id}>
-                        {item.nombre} {item.apellido}
+                        {item.nombre} {item.apellido}{item.id === user?.id ? " (yo)" : ""}
                       </MenuItem>
                     ))}
                 </TextField>

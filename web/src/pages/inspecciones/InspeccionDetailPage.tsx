@@ -51,7 +51,7 @@ import {
   getLocationVerificationColor,
   getLocationVerificationLabel,
 } from '../../utils/locationDisplay';
-import { formatOperationalDate, formatOperationalDateTime } from '../../utils/operationalDates';
+import { formatInspectionScheduledDate, formatOperationalDateTime } from '../../utils/operationalDates';
 import {
   getQueryScope,
   invalidateActionQueries,
@@ -675,7 +675,7 @@ export default function InspeccionDetailPage() {
 
                 {inspeccion.fechaProgramada && <Box>
                   <Typography variant="caption" color="text.secondary">Fecha programada</Typography>
-                  <Typography variant="body2">{formatOperationalDate(inspeccion.fechaProgramada)}</Typography>
+                  <Typography variant="body2">{formatInspectionScheduledDate(inspeccion.fechaProgramada)}</Typography>
                 </Box>}
 
                 <Box>
@@ -689,9 +689,6 @@ export default function InspeccionDetailPage() {
 
                 <Box>
                   <Typography variant="caption" color="text.secondary">Ubicaciones GPS</Typography>
-                  <Typography variant="body2" sx={{ mt: 0.5 }}>
-                    Se muestran fecha, precisión y estado; las coordenadas numéricas se mantienen ocultas.
-                  </Typography>
                   {[
                     {
                       label: 'Inicio',
@@ -739,6 +736,19 @@ export default function InspeccionDetailPage() {
                       </Box>
                     );
                   })}
+                  {inspeccion.latitud != null && inspeccion.longitud != null
+                    && (inspeccion.inicioLatitud == null || inspeccion.inicioLongitud == null) && (
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mt: 1 }}>
+                      <Box>
+                        <Typography variant="body2">Ubicación histórica</Typography>
+                        <Typography variant="caption" color="text.secondary">Sin fecha ni momento de captura confirmado</Typography>
+                      </Box>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <LocationMapDialog latitude={inspeccion.latitud} longitude={inspeccion.longitud} title="Ubicación histórica de la inspección" />
+                        <Chip size="small" color="warning" label="Sin verificar" />
+                      </Box>
+                    </Box>
+                  )}
                 </Box>
 
                 <Box>

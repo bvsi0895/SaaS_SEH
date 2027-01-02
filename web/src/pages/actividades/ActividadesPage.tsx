@@ -81,8 +81,8 @@ export default function ActividadesPage() {
   });
 
   const technicians = useQuery({
-    queryKey: ["usuarios", "responsables-operativos", activeContextId, user?.id, user?.rol],
-    queryFn: () => usuariosApi.getResponsablesOperativos(),
+    queryKey: ["usuarios", "responsables-operativos", activeContextId, user?.id, user?.rol, establecimientoId],
+    queryFn: () => usuariosApi.getResponsablesOperativos(establecimientoId || undefined),
     enabled: !!activeContextId && !isTechnician,
   });
   const activities = useQuery({
@@ -246,7 +246,7 @@ export default function ActividadesPage() {
                 select
                 label="Establecimiento"
                 value={establecimientoId}
-                onChange={(event) => setEstablecimientoId(event.target.value)}
+                onChange={(event) => { setEstablecimientoId(event.target.value); setTecnicoId(isTechnician ? user?.id || "" : ""); }}
                 disabled={establishments.isLoading}
               >
                 <MenuItem value="">Todos</MenuItem>
@@ -263,7 +263,7 @@ export default function ActividadesPage() {
                 <TextField
                   fullWidth
                   select
-                  label="Técnico"
+                  label="Profesional responsable"
                   value={tecnicoId}
                   onChange={(event) => setTecnicoId(event.target.value)}
                 >

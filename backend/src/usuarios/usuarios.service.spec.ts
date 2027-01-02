@@ -201,3 +201,48 @@ describe('UsuariosService.create', () => {
   });
 });
 
+
+describe('Operational responsibles', () => {
+  it('uses contextual role/access, includes a different legacy company and scopes technicians to the establishment', async () => {
+    const prisma = {
+      establecimiento: { findFirst: jest.fn().mockResolvedValue({ id: 'est-a' }) },
+      accesoEmpresa: { findMany: jest.fn().mockResolvedValue([{
+        rol: 'SUPERVISOR',
+        activo: true,
+        organizacionMiembro: { usuario: { id: 'supervisor-a', empresaId: 'legacy-b' } },
+      }]) },
+    };
+    const service = new UsuariosService(prisma as never);
+    const result = await service.findOperationalResponsibles('company-a', 'context-a', 'est-a');
+    expect(result).toEqual([{ id: 'supervisor-a', empresaId: 'company-a', rol: 'SUPERVISOR', activo: true }]);
+    expect(prisma.accesoEmpresa.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        empresaId: 'company-a', organizacionEmpresaId: 'context-a', activo: true,
+        organizacionMiembro: { activa: true, usuario: { activo: true } },
+        OR: [
+          { rol: { in: ['ADMIN_EMPRESA', 'SUPERVISOR'] } },
+          { rol: 'TECNICO', establecimientos: { some: {
+            establecimientoId: 'est-a', establecimiento: { empresaId: 'company-a', activo: true },
+          } } },
+        ],
+      }),
+    }));
+    prisma.establecimiento.findFirst.mockResolvedValue(null);
+    prisma.accesoEmpresa.findMany.mockClear();
+    await expect(service.findOperationalResponsibles('company-a', 'context-a', 'est-other')).resolves.toEqual([]);
+    expect(prisma.accesoEmpresa.findMany).not.toHaveBeenCalled();
+  });
+
+  it('preserves the inspection technician-only endpoint', async () => {
+    const prisma = { usuario: { findMany: jest.fn().mockResolvedValue([]) } };
+    const service = new UsuariosService(prisma as never);
+    await service.findAuthorizedTechnicians('company-a', 'context-a');
+    expect(prisma.usuario.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        membresiasOrganizacion: { some: expect.objectContaining({
+          accesosEmpresa: { some: expect.objectContaining({ rol: 'TECNICO', organizacionEmpresaId: 'context-a' }) },
+        }) },
+      }),
+    }));
+  });
+});

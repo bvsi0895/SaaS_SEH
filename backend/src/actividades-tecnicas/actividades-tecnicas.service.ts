@@ -154,6 +154,9 @@ export class ActividadesTecnicasService {
     context: ActivityContext,
     requestedTechnicianId?: string,
   ) {
+    if (!this.isAdministrativeRole(context.rol) && context.rol !== Rol.TECNICO) {
+      throw new ForbiddenException("El rol actual no tiene permisos operativos");
+    }
     if (
       context.rol === Rol.TECNICO &&
       requestedTechnicianId &&
@@ -163,12 +166,7 @@ export class ActividadesTecnicasService {
         "Un profesional sólo puede registrar actividades propias",
       );
     }
-    if (!requestedTechnicianId) {
-      if (!this.isAdministrativeRole(context.rol) && context.rol !== Rol.TECNICO) {
-        throw new ForbiddenException("El rol actual no tiene permisos operativos");
-      }
-      return context.usuarioId;
-    }
+    if (!requestedTechnicianId) return context.usuarioId;
     return requestedTechnicianId;
   }
 
@@ -332,7 +330,7 @@ export class ActividadesTecnicasService {
           select: { establecimiento: { select: { latitud: true, longitud: true, radioMetros: true } } },
         })
         : null;
-      const inside = isWithinPerimeter(data.latitud!, data.longitud!, activity?.establecimiento?.latitud, activity?.establecimiento?.longitud, activity?.establecimiento?.radioMetros, data.precisionMetros || undefined);
+      const inside = isWithinPerimeter(data.latitud!, data.longitud!, activity?.establecimiento?.latitud, activity?.establecimiento?.longitud, activity?.establecimiento?.radioMetros, data.precisionMetros);
       if (inside !== null) data.estadoVerificacion = inside ? "VERIFICADA" : "FUERA_DE_PERIMETRO";
     }
     await tx.actividadTecnicaUbicacion.upsert({

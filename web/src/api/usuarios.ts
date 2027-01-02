@@ -45,7 +45,7 @@ export const usuariosApi = {
   },
 
   getResponsablesOperativos: async (establecimientoId?: string): Promise<Usuario[]> => {
-    const response = await apiClient.get<Usuario[]>('/usuarios/tecnicos', {
+    const response = await apiClient.get<Usuario[]>('/usuarios/responsables-operativos', {
       params: establecimientoId ? { establecimientoId } : undefined,
     });
     return response.data;

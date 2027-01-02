@@ -62,8 +62,8 @@ function operationalOffsetMs(value: Date) {
   return wallClock - value.getTime();
 }
 
-function toOperationalInstant(date: CalendarDate) {
-  const wallClock = Date.UTC(date.year, date.month - 1, date.day);
+function toOperationalInstant(date: CalendarDate, hour = 0, minute = 0) {
+  const wallClock = Date.UTC(date.year, date.month - 1, date.day, hour, minute);
   let instant = wallClock;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     instant = wallClock - operationalOffsetMs(new Date(instant));
@@ -95,4 +95,21 @@ export function operationalDateRange(fechaDesde?: string, fechaHasta?: string) {
     fechaDesde: from?.toISOString(),
     fechaHasta: until ? new Date(until.getTime() - 1).toISOString() : undefined,
   };
+}
+
+// An inspection's scheduled field is a calendar date: the existing API
+// encodes it at UTC midnight. Do not shift it to the previous local day.
+export function formatInspectionScheduledDate(value?: string | null) {
+  if (!value) return "-";
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(value);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "-";
+}
+
+// datetime-local inputs represent Argentina's business clock, regardless
+// of the browser's own time zone.
+export function serializeOperationalDateTime(value: string) {
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!match) throw new Error("Fecha y hora inválidas");
+  const date = parseCalendarDate(match[1]);
+  return toOperationalInstant(date, Number(match[2]), Number(match[3])).toISOString();
 }

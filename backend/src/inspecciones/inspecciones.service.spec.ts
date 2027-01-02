@@ -5,6 +5,7 @@ import { InspeccionesService } from './inspecciones.service';
 describe('InspeccionesService respuestas', () => {
   const prisma = {
     checklist: { findUnique: jest.fn() },
+    establecimiento: { findFirst: jest.fn() },
     inspeccion: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
     inspeccionItem: { update: jest.fn() },
     usuario: { findFirst: jest.fn() },
@@ -15,6 +16,7 @@ describe('InspeccionesService respuestas', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.establecimiento.findFirst.mockResolvedValue({ id: 'establishment-1' });
     service = new InspeccionesService(prisma as never);
   });
 
@@ -131,6 +133,42 @@ describe('InspeccionesService respuestas', () => {
         estado: EstadoInspeccion.EN_PROGRESO,
         fechaHoraInicio: expect.any(Date),
         items: { create: [{ checklistItemId: 'checklist-item-1', cumplimiento: CumplimientoItem.PENDIENTE }] },
+      }),
+    }));
+  });
+
+  it('records GPS automatically on creation and independently at finalization', async () => {
+    prisma.establecimiento.findFirst.mockResolvedValue({
+      id: 'establishment-1', latitud: -34.6, longitud: -58.4, radioMetros: 100,
+    });
+    prisma.checklist.findUnique.mockResolvedValue({
+      id: 'checklist-1', organizacionId: 'org-1', activo: true,
+      items: [{ id: 'checklist-item-1' }],
+    });
+    prisma.inspeccion.create.mockResolvedValue({ id: 'inspection-1' });
+    await service.create(
+      { checklistId: 'checklist-1', sector: 'Producción', establecimientoId: 'establishment-1',
+        latitud: -34.6, longitud: -58.4, precisionMetros: 5 },
+      'user-1', 'company-1', 'context-1', Rol.TECNICO, undefined, 'org-1',
+    );
+    expect(prisma.inspeccion.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        inicioLatitud: -34.6, inicioLongitud: -58.4, inicioPrecisionMetros: 5,
+        inicioUbicacionRegistradaEn: expect.any(Date), inicioEstadoVerificacion: 'VERIFICADA',
+      }),
+    }));
+    prisma.inspeccion.findUnique.mockResolvedValue({
+      id: 'inspection-1', empresaId: 'company-1', organizacionEmpresaId: 'context-1',
+      establecimientoId: 'establishment-1', estado: EstadoInspeccion.EN_PROGRESO, asignadoAId: 'user-1',
+    });
+    prisma.inspeccion.update.mockResolvedValue({ id: 'inspection-1', estado: EstadoInspeccion.COMPLETADA });
+    await service.finalizar('inspection-1', {
+      latitud: -34.61, longitud: -58.41, precisionMetros: 8,
+    }, 'company-1', 'context-1', 'user-1', Rol.TECNICO);
+    expect(prisma.inspeccion.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        finLatitud: -34.61, finLongitud: -58.41, finPrecisionMetros: 8,
+        finUbicacionRegistradaEn: expect.any(Date), finEstadoVerificacion: 'FUERA_DE_PERIMETRO',
       }),
     }));
   });
