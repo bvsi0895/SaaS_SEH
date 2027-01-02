@@ -245,6 +245,74 @@ export class UsuariosService {
     return users.map((user: any) => this.withContextualRole(user));
   }
 
+  // Operational assignment is based on the active organization-company access,
+  // not the user's legacy company or role.
+  async findOperationalResponsibles(
+    empresaId: string,
+    organizacionEmpresaId: string,
+    establecimientoId?: string,
+  ) {
+    if (!empresaId || !organizacionEmpresaId) {
+      throw new ForbiddenException('Se requiere un contexto de empresa activo');
+    }
+    if (establecimientoId) {
+      const establishment = await this.prisma.establecimiento.findFirst({
+        where: { id: establecimientoId, empresaId, activo: true },
+        select: { id: true },
+      });
+      if (!establishment) return [];
+    }
+
+    const accesses = await this.prisma.accesoEmpresa.findMany({
+      where: {
+        empresaId,
+        organizacionEmpresaId,
+        activo: true,
+        organizacionEmpresa: {
+          estado: EstadoRelacionEmpresa.ACTIVA,
+          empresa: { activa: true },
+        },
+        organizacionMiembro: { activa: true, usuario: { activo: true } },
+        rol: { in: [Rol.ADMIN_EMPRESA, Rol.SUPERVISOR, Rol.TECNICO] },
+        ...(establecimientoId && {
+          OR: [
+            { rol: { in: [Rol.ADMIN_EMPRESA, Rol.SUPERVISOR] } },
+            {
+              rol: Rol.TECNICO,
+              establecimientos: {
+                some: {
+                  establecimientoId,
+                  establecimiento: { empresaId, activo: true },
+                },
+              },
+            },
+          ],
+        }),
+      },
+      select: {
+        rol: true,
+        activo: true,
+        organizacionMiembro: {
+          select: {
+            usuario: {
+              select: {
+                id: true, email: true, nombre: true, apellido: true,
+                ultimoAcceso: true, createdAt: true, empresaId: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: [
+        { organizacionMiembro: { usuario: { nombre: 'asc' } } },
+        { organizacionMiembro: { usuario: { apellido: 'asc' } } },
+      ],
+    });
+    return accesses.map(({ rol, activo, organizacionMiembro }) => ({
+      ...organizacionMiembro.usuario, rol, activo, empresaId,
+    }));
+  }
+
   /**
    * Obtener un usuario por ID
    */

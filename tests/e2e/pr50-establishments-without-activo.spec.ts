@@ -42,7 +42,7 @@ test("usa establecimientos activos devueltos por auth aunque la respuesta no inc
         codigo: "PR50-01",
       }]);
     }
-    if (url.pathname.endsWith("/usuarios/tecnicos")) {
+    if (url.pathname.endsWith("/usuarios/responsables-operativos")) {
       return json([{
         id: "tech-pr50",
         email: "tech@seh.local",

@@ -10,6 +10,8 @@ export interface CreateInspeccionDto {
   ubicacionTexto?: string;
   latitud?: number;
   longitud?: number;
+  precisionMetros?: number;
+  excepcion?: string;
 }
 
 export const inspeccionesApi = {

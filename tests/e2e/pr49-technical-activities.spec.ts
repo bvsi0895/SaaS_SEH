@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// The business wall clock is Argentina even on a browser in another time zone.
+test.use({ timezoneId: "America/New_York" });
+
 const CONTEXT_A = "context-activities-a";
 const CONTEXT_B = "context-activities-b";
 
@@ -8,6 +11,7 @@ test("muestra actividades móviles y preserva el filtro de contexto multiempresa
 }) => {
   const createdPayloads: Record<string, unknown>[] = [];
   const activityUrls: string[] = [];
+  const responsibleRequests: URL[] = [];
   await page.addInitScript(() =>
     localStorage.setItem("accessToken", "pr49-test-access-token"),
   );
@@ -63,8 +67,13 @@ test("muestra actividades móviles y preserva el filtro de contexto multiempresa
           activo: true,
         },
       ]);
-    if (url.pathname.endsWith("/usuarios/tecnicos"))
+    if (url.pathname.endsWith("/usuarios/responsables-operativos")) {
+      responsibleRequests.push(url);
       return json([
+        {
+          id: "admin-49", email: "admin@seh.local", nombre: "Admin", apellido: "E2E",
+          rol: "ADMIN_EMPRESA", activo: true, empresaId: contextId === CONTEXT_B ? "company-b" : "company-a",
+        },
         {
           id: "tech-49",
           email: "tech@seh.local",
@@ -75,6 +84,7 @@ test("muestra actividades móviles y preserva el filtro de contexto multiempresa
           empresaId: contextId === CONTEXT_B ? "company-b" : "company-a",
         },
       ]);
+    }
     if (
       url.pathname === "/api/actividades-tecnicas" &&
       request.method() === "POST"
@@ -181,8 +191,10 @@ test("muestra actividades móviles y preserva el filtro de contexto multiempresa
   await page.goto("/actividades/nueva");
   await page.getByLabel("Establecimiento").click();
   await page.getByRole("option", { name: /Planta Sur/ }).click();
-  await page.getByLabel("Técnico responsable").click();
+  await page.getByLabel("Profesional responsable").click();
+  await expect(page.getByRole("option", { name: /Admin E2E \(yo\)/ })).toBeVisible();
   await page.getByRole("option", { name: "Técnico E2E" }).click();
+  expect(responsibleRequests.some((url) => url.searchParams.get("establecimientoId") === `est-${CONTEXT_B}`)).toBe(true);
   await page.getByLabel("Fecha y hora programada").fill("2026-12-20T10:30");
   await page.getByLabel("Descripción").fill("Visita programada desde la web");
   await page.getByRole("button", { name: "Programar visita" }).click();
@@ -192,6 +204,15 @@ test("muestra actividades móviles y preserva el filtro de contexto multiempresa
       establecimientoId: `est-${CONTEXT_B}`,
       tecnicoId: "tech-49",
       fuenteRegistro: "WEB",
+      fechaProgramada: "2026-12-20T13:30:00.000Z",
     }),
   );
+  await page.goto("/actividades/nueva");
+  await page.getByLabel("Establecimiento").click();
+  await page.getByRole("option", { name: /Planta Sur/ }).click();
+  await page.getByLabel("Profesional responsable").click();
+  await page.getByRole("option", { name: /Admin E2E \(yo\)/ }).click();
+  await page.getByRole("button", { name: "Programar visita" }).click();
+  await expect.poll(() => createdPayloads.length).toBe(2);
+  expect(createdPayloads[1]).toEqual(expect.objectContaining({ tecnicoId: "admin-49" }));
 });

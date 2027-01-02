@@ -8,6 +8,7 @@ import Button from '../../src/components/Button';
 import StatusBadge from '../../src/components/StatusBadge';
 import Loading from '../../src/components/Loading';
 import { colors, spacing, fontSize } from '../../src/constants/theme';
+import { formatOperationalDate } from '../../src/utils/operationalDates';
 
 export default function AccionDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -93,7 +94,7 @@ export default function AccionDetailScreen() {
               <Text style={styles.alertTitle}>Accion Vencida</Text>
               <Text style={styles.alertText}>
                 La fecha de compromiso era el{' '}
-                {new Date(accion.fechaCompromiso).toLocaleDateString()}
+                {formatOperationalDate(accion.fechaCompromiso)}
               </Text>
             </View>
           </View>
@@ -112,14 +113,14 @@ export default function AccionDetailScreen() {
 
         <Text style={styles.label}>Fecha de Compromiso</Text>
         <Text style={[styles.value, isVencida && styles.textVencida]}>
-          {new Date(accion.fechaCompromiso).toLocaleDateString()}
+          {formatOperationalDate(accion.fechaCompromiso)}
         </Text>
 
         {accion.fechaCierre && (
           <>
             <Text style={styles.label}>Fecha de Cierre</Text>
             <Text style={styles.value}>
-              {new Date(accion.fechaCierre).toLocaleDateString()}
+              {formatOperationalDate(accion.fechaCierre)}
             </Text>
           </>
         )}

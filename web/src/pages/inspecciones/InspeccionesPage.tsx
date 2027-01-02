@@ -13,13 +13,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useSnackbar } from '../../contexts/SnackbarContext';
 import EstablishmentSelector from '../../components/common/EstablishmentSelector';
 import { getQueryScope, invalidateInspectionQueries, queryKeys } from '../../queryKeys';
+import { formatInspectionScheduledDate } from '../../utils/operationalDates';
 
 const personName = (person?: { nombre: string; apellido: string }) => person ? `${person.nombre} ${person.apellido}` : '-';
-const dateValue = (value?: string) => {
-  if (!value) return '-';
-  const [year, month, day] = value.slice(0, 10).split('-');
-  return year && month && day ? `${day}/${month}/${year}` : '-';
-};
 
 export default function InspeccionesPage() {
   const navigate = useNavigate();
@@ -66,7 +62,7 @@ export default function InspeccionesPage() {
     { field: 'checklist', headerName: 'Checklist', flex: 1, minWidth: 150, valueGetter: (params) => params.row.checklist?.nombre || '-' },
     { field: 'creadoPor', headerName: 'Creada por', flex: 1, minWidth: 150, valueGetter: (params) => personName(params.row.creadoPor || params.row.usuario) },
     { field: 'asignadoA', headerName: 'Asignada a', flex: 1, minWidth: 150, valueGetter: (params) => personName(params.row.asignadoA || params.row.usuario) },
-    { field: 'fechaProgramada', headerName: 'Fecha programada', width: 160, valueGetter: (params) => dateValue(params.row.fechaProgramada) },
+    { field: 'fechaProgramada', headerName: 'Fecha programada', width: 160, valueGetter: (params) => formatInspectionScheduledDate(params.row.fechaProgramada) },
     { field: 'estado', headerName: 'Estado', width: 130, renderCell: (params: GridRenderCellParams) => <StatusChip status={params.value} type="estado" /> },
     { field: 'acciones', headerName: 'Acciones', width: 160, sortable: false, renderCell: (params: GridRenderCellParams<Inspeccion>) => <Box>
       <Tooltip title="Ver detalle"><IconButton size="small" onClick={() => navigate(`/inspecciones/${params.row.id}`)}><ViewIcon /></IconButton></Tooltip>

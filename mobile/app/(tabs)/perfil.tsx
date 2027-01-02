@@ -2,6 +2,7 @@ import { View, Text, StyleSheet, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
+import Constants from 'expo-constants';
 import Card from '../../src/components/Card';
 import Button from '../../src/components/Button';
 import { colors, spacing, fontSize, borderRadius } from '../../src/constants/theme';
@@ -17,6 +18,7 @@ const rolLabels: Record<Rol, string> = {
 export default function PerfilScreen() {
   const { user, logout } = useAuth();
   const router = useRouter();
+  const installedVersion = Constants.expoConfig?.version || '1.0.1';
 
   const handleLogout = () => {
     Alert.alert(
@@ -106,7 +108,7 @@ export default function PerfilScreen() {
       </View>
 
       {/* Version */}
-      <Text style={styles.version}>Version 1.0.0</Text>
+      <Text style={styles.version}>Versión instalada {installedVersion}</Text>
     </View>
   );
 }

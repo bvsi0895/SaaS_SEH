@@ -19,10 +19,12 @@ import {
 } from "@prisma/client";
 import { ActividadesTecnicasService } from "../src/actividades-tecnicas/actividades-tecnicas.service";
 import { TenancyService } from "../src/tenancy/tenancy.service";
+import { UsuariosService } from "../src/usuarios/usuarios.service";
 
 const prisma = new PrismaClient();
 const tenancy = new TenancyService(prisma as never);
 const service = new ActividadesTecnicasService(prisma as never, tenancy);
+const users = new UsuariosService(prisma as never);
 
 async function main() {
   const ids = {
@@ -36,6 +38,9 @@ async function main() {
     relationB: randomUUID(),
     techA: randomUUID(),
     techB: randomUUID(),
+    supervisor: randomUUID(),
+    supervisorMember: randomUUID(),
+    supervisorAccess: randomUUID(),
     memberA: randomUUID(),
     memberB: randomUUID(),
     accessA: randomUUID(),
@@ -500,6 +505,63 @@ async function main() {
       },
       contextA,
     );
+    // Real Prisma regression: contextual roles and scopes determine operational
+    // assignment even when the user's legacy company/role are different.
+    await prisma.usuario.create({ data: {
+      id: ids.supervisor, email: `supervisor-${ids.supervisor}@seh.test`,
+      password, nombre: "Supervisora", apellido: "A",
+      rol: Rol.TECNICO, empresaId: ids.empresaLegacy,
+    } });
+    await prisma.organizacionMiembro.create({ data: {
+      id: ids.supervisorMember, organizacionId: ids.orgA, usuarioId: ids.supervisor,
+      rol: RolOrganizacion.AUDITOR_ORGANIZACION,
+    } });
+    await prisma.accesoEmpresa.create({ data: {
+      id: ids.supervisorAccess, organizacionEmpresaId: ids.relationA,
+      organizacionMiembroId: ids.supervisorMember, organizacionId: ids.orgA,
+      empresaId: ids.empresa, rol: Rol.SUPERVISOR,
+    } });
+    const responsibleA = await users.findOperationalResponsibles(ids.empresa, ids.relationA, ids.establecimiento);
+    assert.deepEqual(new Set(responsibleA.map((user) => user.id)), new Set([ids.techA, ids.supervisor]));
+    assert.equal(responsibleA.find((user) => user.id === ids.supervisor)?.rol, Rol.SUPERVISOR);
+    assert.equal(responsibleA.find((user) => user.id === ids.supervisor)?.empresaId, ids.empresa);
+    assert.deepEqual(await users.findOperationalResponsibles(ids.empresa, ids.relationB, ids.establecimientoSecundario), []);
+    assert.deepEqual(await users.findOperationalResponsibles(ids.empresa, ids.relationA, randomUUID()), []);
+    assert.ok(!(await users.findAuthorizedTechnicians(ids.empresa, ids.relationA)).some((user) => user.id === ids.supervisor));
+
+    await prisma.accesoEmpresa.update({ where: { id: ids.accessA }, data: { rol: Rol.ADMIN_EMPRESA } });
+    const adminContext = { ...contextA, rol: Rol.ADMIN_EMPRESA } as const;
+    const supervisorContext = {
+      ...contextA, usuarioId: ids.supervisor, accesoEmpresaId: ids.supervisorAccess, rol: Rol.SUPERVISOR,
+    } as const;
+    await assert.rejects(service.create({
+      tipo: TipoActividadTecnica.REUNION, establecimientoId: ids.establecimiento,
+      tecnicoId: ids.techB,
+    }, adminContext), (error: unknown) => error instanceof ForbiddenException);
+    const allocated = await service.create({
+      tipo: TipoActividadTecnica.CAPACITACION, establecimientoId: ids.establecimiento,
+      tecnicoId: ids.supervisor,
+    }, adminContext);
+    assert.equal(allocated.tecnicoId, ids.supervisor);
+    const self = await service.create({
+      tipo: TipoActividadTecnica.REUNION, establecimientoId: ids.establecimientoSecundario,
+    }, supervisorContext);
+    assert.equal(self.tecnicoId, ids.supervisor);
+
+    await prisma.establecimiento.update({ where: { id: ids.establecimiento }, data: {
+      latitud: -34.6037, longitud: -58.3816, radioMetros: 50,
+    } });
+    const gpsStarted = await service.start(allocated.id, {
+      latitud: -34.6037, longitud: -58.3816, precisionMetros: 5,
+    }, supervisorContext);
+    assert.equal(gpsStarted.ubicaciones.find((location) => location.momento === "INICIO")?.estadoVerificacion, "VERIFICADA");
+    const gpsFinished = await service.finish(allocated.id, {
+      latitud: -34.6037, longitud: -58.3816, precisionMetros: 100,
+    }, supervisorContext);
+    assert.equal(gpsFinished.estado, EstadoActividadTecnica.FINALIZADA);
+    assert.equal(gpsFinished.ubicaciones.find((location) => location.momento === "FIN")?.estadoVerificacion, "PENDIENTE");
+    assert.ok(gpsFinished.ubicaciones.every((location) => location.registradoEn instanceof Date));
+    console.log("Operational assignment and GPS lifecycle regression passed");
     console.log(
       "Technical activities PostgreSQL integration passed: isolation, authorization, idempotency, server timestamps, midnight, overlap, GPS exception, evidence and inspection preservation",
     );
@@ -523,13 +585,13 @@ async function main() {
       where: { accesoEmpresaId: { in: [ids.accessA, ids.accessB] } },
     });
     await prisma.accesoEmpresa.deleteMany({
-      where: { id: { in: [ids.accessA, ids.accessB] } },
+      where: { id: { in: [ids.accessA, ids.accessB, ids.supervisorAccess] } },
     });
     await prisma.organizacionMiembro.deleteMany({
-      where: { id: { in: [ids.memberA, ids.memberB] } },
+      where: { id: { in: [ids.memberA, ids.memberB, ids.supervisorMember] } },
     });
     await prisma.usuario.deleteMany({
-      where: { id: { in: [ids.techA, ids.techB] } },
+      where: { id: { in: [ids.techA, ids.techB, ids.supervisor] } },
     });
     await prisma.organizacionEmpresa.deleteMany({
       where: { id: { in: [ids.relationA, ids.relationB] } },

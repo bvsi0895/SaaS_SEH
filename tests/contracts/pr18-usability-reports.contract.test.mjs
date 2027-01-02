@@ -64,7 +64,10 @@ test('logo upload and PDF consumption share the 2 MiB limit and use the persiste
 
 test('inspections keep null planned dates as a dash and avoid timezone conversion', async () => {
   const page = await read('web/src/pages/inspecciones/InspeccionesPage.tsx');
-  assert.match(page, /if \(!value\) return '-'/);
-  assert.match(page, /value\.slice\(0, 10\)/);
+  assert.match(page, /formatInspectionScheduledDate\(params\.row\.fechaProgramada\)/);
+  const { formatInspectionScheduledDate } = await import('../../web/src/utils/operationalDates.ts');
+  assert.equal(formatInspectionScheduledDate(null), '-');
+  assert.equal(formatInspectionScheduledDate(undefined), '-');
+  assert.equal(formatInspectionScheduledDate('2026-12-30T00:00:00.000Z'), '30/12/2026');
   assert.doesNotMatch(page, /fechaHoraInicio.*fechaProgramada/);
 });

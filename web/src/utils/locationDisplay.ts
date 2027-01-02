@@ -3,6 +3,33 @@ export type LocationCoordinates = {
   longitude: number;
 };
 
+export type LocationVerificationStatus =
+  | 'NO_REGISTRADA'
+  | 'PENDIENTE'
+  | 'VERIFICADA'
+  | 'NO_DISPONIBLE'
+  | 'FUERA_DE_PERIMETRO'
+  | null
+  | undefined;
+
+export function getLocationVerificationLabel(
+  status: LocationVerificationStatus,
+  perimeterConfigured: boolean,
+  hasCoordinates: boolean,
+) {
+  if (!hasCoordinates || status === 'NO_DISPONIBLE') return 'No disponible';
+  if (status === 'VERIFICADA') return 'Ubicación verificada';
+  if (status === 'FUERA_DE_PERIMETRO') return 'Fuera del perímetro';
+  if (!perimeterConfigured) return 'Sin verificar · sin perímetro configurado';
+  return 'Sin verificar';
+}
+
+export function getLocationVerificationColor(status: LocationVerificationStatus) {
+  if (status === 'VERIFICADA') return 'success' as const;
+  if (status === 'FUERA_DE_PERIMETRO' || status === 'NO_DISPONIBLE') return 'error' as const;
+  return 'warning' as const;
+}
+
 const legacyGpsSuffix = /\s*\(GPS:\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\)\s*$/i;
 
 /**

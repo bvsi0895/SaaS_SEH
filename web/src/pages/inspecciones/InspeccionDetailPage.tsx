@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -26,6 +27,7 @@ import {
   Paper,
   Skeleton,
   MenuItem,
+  Chip,
 } from '@mui/material';
 import {
   CheckCircle as CumpleIcon,
@@ -35,8 +37,6 @@ import {
   Add as AddIcon,
   PictureAsPdf as PdfIcon,
 } from '@mui/icons-material';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
 import { inspeccionesApi } from '../../api/inspecciones';
 import { hallazgosApi, CreateHallazgoDto, UpdateHallazgoDto } from '../../api/hallazgos';
 import { accionesApi, CreateAccionDto, UpdateAccionDto } from '../../api/acciones';
@@ -47,6 +47,11 @@ import { useSnackbar } from '../../contexts/SnackbarContext';
 import type { CumplimientoItem, NivelRiesgo } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
 import { usuariosApi } from '../../api/usuarios';
+import {
+  getLocationVerificationColor,
+  getLocationVerificationLabel,
+} from '../../utils/locationDisplay';
+import { formatInspectionScheduledDate, formatOperationalDateTime } from '../../utils/operationalDates';
 import {
   getQueryScope,
   invalidateActionQueries,
@@ -670,7 +675,7 @@ export default function InspeccionDetailPage() {
 
                 {inspeccion.fechaProgramada && <Box>
                   <Typography variant="caption" color="text.secondary">Fecha programada</Typography>
-                  <Typography variant="body2">{format(new Date(inspeccion.fechaProgramada), "dd/MM/yyyy", { locale: es })}</Typography>
+                  <Typography variant="body2">{formatInspectionScheduledDate(inspeccion.fechaProgramada)}</Typography>
                 </Box>}
 
                 <Box>
@@ -678,19 +683,73 @@ export default function InspeccionDetailPage() {
                     Fecha de creación
                   </Typography>
                   <Typography variant="body2">
-                    {format(new Date(inspeccion.createdAt), "dd/MM/yyyy HH:mm", { locale: es })}
+                    {formatOperationalDateTime(inspeccion.createdAt)}
                   </Typography>
                 </Box>
 
-                {inspeccion.latitud != null && inspeccion.longitud != null && (
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Box>
-                      <Typography variant="caption" color="text.secondary">Ubicación GPS</Typography>
-                      <Typography variant="body2">{inspeccion.latitud}, {inspeccion.longitud}</Typography>
+                <Box>
+                  <Typography variant="caption" color="text.secondary">Ubicaciones GPS</Typography>
+                  {[
+                    {
+                      label: 'Inicio',
+                      latitude: inspeccion.inicioLatitud,
+                      longitude: inspeccion.inicioLongitud,
+                      precision: inspeccion.inicioPrecisionMetros,
+                      registeredAt: inspeccion.inicioUbicacionRegistradaEn,
+                      exception: inspeccion.inicioUbicacionExcepcion,
+                      status: inspeccion.inicioEstadoVerificacion,
+                    },
+                    {
+                      label: 'Finalización',
+                      latitude: inspeccion.finLatitud,
+                      longitude: inspeccion.finLongitud,
+                      precision: inspeccion.finPrecisionMetros,
+                      registeredAt: inspeccion.finUbicacionRegistradaEn,
+                      exception: inspeccion.finUbicacionExcepcion,
+                      status: inspeccion.finEstadoVerificacion,
+                    },
+                  ].map((location) => {
+                    const hasCoordinates = location.latitude != null && location.longitude != null;
+                    const perimeterConfigured = inspeccion.establecimiento?.latitud != null
+                      && inspeccion.establecimiento?.longitud != null
+                      && inspeccion.establecimiento?.radioMetros != null;
+                    return (
+                      <Box key={location.label} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mt: 1 }}>
+                        <Box>
+                          <Typography variant="body2">{location.label}</Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {location.registeredAt ? formatOperationalDateTime(location.registeredAt) : 'Sin registro'}
+                            {location.precision != null ? ` · precisión ${location.precision} m` : ''}
+                          </Typography>
+                          {location.exception && <Typography variant="caption" display="block" color="text.secondary">{location.exception}</Typography>}
+                        </Box>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                          {hasCoordinates && (
+                            <LocationMapDialog latitude={location.latitude} longitude={location.longitude} title={`Ubicación de ${location.label.toLowerCase()}`} />
+                          )}
+                          <Chip
+                            size="small"
+                            color={getLocationVerificationColor(location.status)}
+                            label={getLocationVerificationLabel(location.status, perimeterConfigured, hasCoordinates)}
+                          />
+                        </Box>
+                      </Box>
+                    );
+                  })}
+                  {inspeccion.latitud != null && inspeccion.longitud != null
+                    && (inspeccion.inicioLatitud == null || inspeccion.inicioLongitud == null) && (
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mt: 1 }}>
+                      <Box>
+                        <Typography variant="body2">Ubicación histórica</Typography>
+                        <Typography variant="caption" color="text.secondary">Sin fecha ni momento de captura confirmado</Typography>
+                      </Box>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <LocationMapDialog latitude={inspeccion.latitud} longitude={inspeccion.longitud} title="Ubicación histórica de la inspección" />
+                        <Chip size="small" color="warning" label="Sin verificar" />
+                      </Box>
                     </Box>
-                    <LocationMapDialog latitude={inspeccion.latitud} longitude={inspeccion.longitud} title="Ubicación GPS de la inspección" />
-                  </Box>
-                )}
+                  )}
+                </Box>
 
                 <Box>
                   <Typography variant="caption" color="text.secondary">
@@ -698,7 +757,7 @@ export default function InspeccionDetailPage() {
                   </Typography>
                   <Typography variant="body2">
                     {inspeccion.fechaHoraInicio
-                      ? format(new Date(inspeccion.fechaHoraInicio), "dd/MM/yyyy HH:mm", { locale: es })
+                      ? formatOperationalDateTime(inspeccion.fechaHoraInicio)
                       : 'No iniciada'}
                   </Typography>
                 </Box>
@@ -709,9 +768,7 @@ export default function InspeccionDetailPage() {
                       Fecha Fin
                     </Typography>
                     <Typography variant="body2">
-                      {format(new Date(inspeccion.fechaHoraFin), "dd/MM/yyyy HH:mm", {
-                        locale: es,
-                      })}
+                      {formatOperationalDateTime(inspeccion.fechaHoraFin)}
                     </Typography>
                   </Box>
                 )}

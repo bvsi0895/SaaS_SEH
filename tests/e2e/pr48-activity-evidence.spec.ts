@@ -41,7 +41,7 @@ test('recupera y visualiza fotografías de actividad sólo con el contexto autor
   });
 
   await page.goto('/actividades/activity-photo-48');
-  const image = page.getByAltText('Evidencia activity-photo-48.webp');
+  const image = page.getByAltText('Evidencia fotográfica');
   await expect(image).toBeVisible();
   await expect(image).toHaveAttribute('src', /^blob:/);
 });

@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { useNavigate, Navigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { serializeOperationalDateTime } from "../../utils/operationalDates";
+import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -63,10 +64,25 @@ export default function NuevaActividadPage() {
     enabled: !!activeContextId,
   });
   const technicians = useQuery({
-    queryKey: ["usuarios", "tecnicos", activeContextId, user?.id, user?.rol],
-    queryFn: usuariosApi.getTecnicos,
-    enabled: !!activeContextId,
+    queryKey: ["usuarios", "responsables-operativos", activeContextId, user?.id, user?.rol, form.establecimientoId],
+    queryFn: () => usuariosApi.getResponsablesOperativos(form.establecimientoId),
+    enabled: !!activeContextId && !!form.establecimientoId && user?.rol !== "TECNICO",
   });
+
+  useEffect(() => {
+    setForm((current) => ({ ...current, establecimientoId: "", tecnicoId: "" }));
+    setError(null);
+  }, [activeContextId, user?.id, user?.rol]);
+
+  const eligibleProfessionals = (technicians.data ?? []).filter(
+    (item) => item.activo && ["TECNICO", "SUPERVISOR", "ADMIN_EMPRESA"].includes(item.rol),
+  );
+  const ownTechnician = user?.rol === "TECNICO";
+  const responsibleAuthorized = !!form.establecimientoId && (
+    ownTechnician
+      ? form.tecnicoId === user?.id
+      : eligibleProfessionals.some((item) => item.id === form.tecnicoId)
+  );
 
   const createMutation = useMutation({
     mutationFn: (data: CreateActividadTecnicaDto) =>
@@ -79,7 +95,7 @@ export default function NuevaActividadPage() {
         [...activityKey, activity.id],
         activity,
       );
-      showSuccess("Visita programada y técnico asignado");
+      showSuccess("Visita programada y profesional asignado");
       navigate(`/actividades/${activity.id}`);
     },
     onError: (requestError: any) => {
@@ -93,15 +109,13 @@ export default function NuevaActividadPage() {
     },
   });
 
-  if (user?.rol === "TECNICO") return <Navigate to="/actividades" replace />;
-
   const update = (field: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [field]: value }));
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!form.establecimientoId || !form.tecnicoId) {
-      setError("Seleccioná el establecimiento y el técnico responsable.");
+    if (!responsibleAuthorized) {
+      setError("Seleccioná el establecimiento y el profesional responsable.");
       return;
     }
     createMutation.mutate({
@@ -109,7 +123,7 @@ export default function NuevaActividadPage() {
       establecimientoId: form.establecimientoId,
       tecnicoId: form.tecnicoId,
       ...(form.fechaProgramada
-        ? { fechaProgramada: new Date(form.fechaProgramada).toISOString() }
+        ? { fechaProgramada: serializeOperationalDateTime(form.fechaProgramada) }
         : {}),
       ...(form.responsableSectorNombre.trim()
         ? { responsableSectorNombre: form.responsableSectorNombre.trim() }
@@ -131,7 +145,7 @@ export default function NuevaActividadPage() {
     <Box>
       <PageHeader
         title="Programar visita técnica"
-        subtitle="Asigná la actividad al técnico autorizado del establecimiento"
+        subtitle="Asigná la actividad al profesional autorizado del establecimiento"
         breadcrumbs={[
           { label: "Visitas y actividades", path: "/actividades" },
           { label: "Nueva visita" },
@@ -178,7 +192,7 @@ export default function NuevaActividadPage() {
                   label="Establecimiento"
                   value={form.establecimientoId}
                   onChange={(event) =>
-                    update("establecimientoId", event.target.value)
+                    setForm((current) => ({ ...current, establecimientoId: event.target.value, tecnicoId: ownTechnician ? user?.id || "" : "" }))
                   }
                   disabled={establishments.isLoading}
                 >
@@ -195,16 +209,19 @@ export default function NuevaActividadPage() {
                   fullWidth
                   select
                   required
-                  label="Técnico responsable"
+                  label="Profesional responsable"
                   value={form.tecnicoId}
                   onChange={(event) => update("tecnicoId", event.target.value)}
-                  disabled={technicians.isLoading}
+                  disabled={!form.establecimientoId || (!ownTechnician && (technicians.isFetching || technicians.isError))}
                 >
-                  {technicians.data
-                    ?.filter((item) => item.activo && item.rol === "TECNICO")
-                    .map((item) => (
+                  {user?.rol === "TECNICO" && user && (
+                    <MenuItem value={user.id}>
+                      {user.nombre} {user.apellido} (yo)
+                    </MenuItem>
+                  )}
+                  {eligibleProfessionals.map((item) => (
                       <MenuItem key={item.id} value={item.id}>
-                        {item.nombre} {item.apellido}
+                        {item.nombre} {item.apellido}{item.id === user?.id ? " (yo)" : ""}
                       </MenuItem>
                     ))}
                 </TextField>

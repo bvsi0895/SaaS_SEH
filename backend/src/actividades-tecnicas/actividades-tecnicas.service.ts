@@ -50,7 +50,7 @@ interface ActivityFilters {
 export class ActividadesTecnicasService {
   private readonly activityInclude = {
     establecimiento: {
-      select: { id: true, nombre: true, codigo: true, direccion: true },
+      select: { id: true, nombre: true, codigo: true, direccion: true, latitud: true, longitud: true, radioMetros: true },
     },
     tecnico: {
       select: { id: true, nombre: true, apellido: true, email: true },
@@ -117,7 +117,7 @@ export class ActividadesTecnicasService {
         organizacionId: context.organizacionId,
         empresaId: context.empresaId,
         activo: true,
-        rol: Rol.TECNICO,
+        rol: { in: [Rol.TECNICO, Rol.SUPERVISOR, Rol.ADMIN_EMPRESA] },
         organizacionEmpresa: {
           estado: EstadoRelacionEmpresa.ACTIVA,
           empresa: { activa: true },
@@ -129,18 +129,24 @@ export class ActividadesTecnicasService {
           // La autorización efectiva proviene de este acceso organizacional.
           usuario: { activo: true },
         },
-        establecimientos: {
-          some: {
-            establecimientoId,
-            establecimiento: { empresaId: context.empresaId, activo: true },
+        OR: [
+          { rol: { in: [Rol.ADMIN_EMPRESA, Rol.SUPERVISOR] } },
+          {
+            rol: Rol.TECNICO,
+            establecimientos: {
+              some: {
+                establecimientoId,
+                establecimiento: { empresaId: context.empresaId, activo: true },
+              },
+            },
           },
-        },
+        ],
       },
       select: { id: true },
     });
     if (!access)
       throw new ForbiddenException(
-        "El técnico no está autorizado para este establecimiento",
+        "El profesional no está autorizado para este establecimiento",
       );
   }
 
@@ -148,22 +154,19 @@ export class ActividadesTecnicasService {
     context: ActivityContext,
     requestedTechnicianId?: string,
   ) {
+    if (!this.isAdministrativeRole(context.rol) && context.rol !== Rol.TECNICO) {
+      throw new ForbiddenException("El rol actual no tiene permisos operativos");
+    }
     if (
       context.rol === Rol.TECNICO &&
       requestedTechnicianId &&
       requestedTechnicianId !== context.usuarioId
     ) {
       throw new ForbiddenException(
-        "Un técnico sólo puede registrar actividades propias",
+        "Un profesional sólo puede registrar actividades propias",
       );
     }
-    if (!requestedTechnicianId && !this.isAdministrativeRole(context.rol))
-      return context.usuarioId;
-    if (!requestedTechnicianId) {
-      throw new BadRequestException(
-        "Debe indicar el técnico responsable de la actividad",
-      );
-    }
+    if (!requestedTechnicianId) return context.usuarioId;
     return requestedTechnicianId;
   }
 
@@ -327,7 +330,7 @@ export class ActividadesTecnicasService {
           select: { establecimiento: { select: { latitud: true, longitud: true, radioMetros: true } } },
         })
         : null;
-      const inside = isWithinPerimeter(data.latitud!, data.longitud!, activity?.establecimiento?.latitud, activity?.establecimiento?.longitud, activity?.establecimiento?.radioMetros);
+      const inside = isWithinPerimeter(data.latitud!, data.longitud!, activity?.establecimiento?.latitud, activity?.establecimiento?.longitud, activity?.establecimiento?.radioMetros, data.precisionMetros);
       if (inside !== null) data.estadoVerificacion = inside ? "VERIFICADA" : "FUERA_DE_PERIMETRO";
     }
     await tx.actividadTecnicaUbicacion.upsert({

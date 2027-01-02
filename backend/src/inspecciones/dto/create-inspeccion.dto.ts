@@ -7,6 +7,9 @@ import {
   IsLatitude,
   IsLongitude,
   IsDateString,
+  Length,
+  Max,
+  Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -66,6 +69,19 @@ export class CreateInspeccionDto {
   @IsNumber()
   @IsLongitude()
   longitud?: number;
+
+  @ApiPropertyOptional({ example: 8, description: 'Precisión informada por el dispositivo, en metros.' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  precisionMetros?: number;
+
+  @ApiPropertyOptional({ description: 'Motivo documentado cuando no se pudo obtener GPS.' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 500)
+  excepcion?: string;
 
   @ApiPropertyOptional({
     example: '2026-11-20T14:00:00.000Z',

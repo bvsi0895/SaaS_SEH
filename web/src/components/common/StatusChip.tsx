@@ -9,6 +9,7 @@ interface StatusChipProps extends Omit<ChipProps, 'color'> {
 const estadoLabels: Record<string, string> = {
   PROGRAMADA: 'Programada',
   EN_CURSO: 'En curso',
+  FINALIZADA: 'Finalizada',
   PENDIENTE: 'Pendiente',
   EN_PROGRESO: 'En Progreso',
   COMPLETADA: 'Completada',

@@ -14,8 +14,7 @@ import {
 } from '@mui/material';
 import { DataGrid, GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
 import { Visibility as ViewIcon, Warning as WarningIcon } from '@mui/icons-material';
-import { format, isPast } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { isPast } from 'date-fns';
 import { accionesApi } from '../../api/acciones';
 import PageHeader from '../../components/common/PageHeader';
 import StatusChip from '../../components/common/StatusChip';
@@ -23,6 +22,7 @@ import type { AccionCorrectiva } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
 import EstablishmentSelector from '../../components/common/EstablishmentSelector';
 import { getQueryScope, queryKeys } from '../../queryKeys';
+import { formatOperationalDate } from '../../utils/operationalDates';
 
 export default function AccionesPage() {
   const navigate = useNavigate();
@@ -109,7 +109,7 @@ export default function AccionesPage() {
           variant="body2"
           color={isVencida(params.row) ? 'error' : 'inherit'}
         >
-          {format(new Date(params.value), 'dd/MM/yyyy', { locale: es })}
+          {formatOperationalDate(params.value)}
         </Typography>
       ),
     },

@@ -115,6 +115,27 @@ describe("ActividadesTecnicasService", () => {
     expect(prisma.actividadTecnica.create).toHaveBeenCalledTimes(1);
   });
 
+  it("permite autoasignar una visita al supervisor y mantiene la autorización contextual", async () => {
+    const { service, prisma } = makeService();
+    const supervisorContext = { ...context, usuarioId: "supervisor-a", rol: Rol.SUPERVISOR };
+    prisma.actividadTecnica.create.mockResolvedValue({ ...activity, tecnicoId: "supervisor-a" });
+    await service.create({ tipo: TipoActividadTecnica.RELEVAMIENTO, establecimientoId: "est-a" }, supervisorContext);
+    expect(prisma.accesoEmpresa.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        empresaId: "empresa-a", organizacionEmpresaId: "relation-a", organizacionId: "org-a", activo: true,
+        organizacionMiembro: expect.objectContaining({ usuarioId: "supervisor-a", activa: true }),
+      }),
+    }));
+    expect(prisma.actividadTecnica.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ tecnicoId: "supervisor-a", creadoPorId: "supervisor-a" }),
+    }));
+    prisma.accesoEmpresa.findFirst.mockResolvedValue(null);
+    await expect(service.create({
+      tipo: TipoActividadTecnica.RELEVAMIENTO, establecimientoId: "est-a", tecnicoId: "supervisor-other",
+    }, supervisorContext)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.actividadTecnica.create).toHaveBeenCalledTimes(1);
+  });
+
   it("rechaza un técnico que no tiene acceso operativo al establecimiento", async () => {
     const { service, prisma } = makeService();
     prisma.accesoEmpresa.findFirst.mockResolvedValue(null);

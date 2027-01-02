@@ -24,6 +24,9 @@ export const riskColors = {
 };
 
 export const statusColors = {
+  PROGRAMADA: colors.primary,
+  EN_CURSO: colors.warning,
+  FINALIZADA: colors.success,
   PENDIENTE: colors.gray,
   EN_PROGRESO: colors.primary,
   COMPLETADA: colors.success,

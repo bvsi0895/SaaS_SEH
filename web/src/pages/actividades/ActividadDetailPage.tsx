@@ -30,6 +30,11 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import { useSnackbar } from "../../contexts/SnackbarContext";
 import type { ActividadTecnica, TipoActividadTecnica } from "../../types";
+import {
+  getLocationVerificationColor,
+  getLocationVerificationLabel,
+} from "../../utils/locationDisplay";
+import { formatOperationalDateTime } from "../../utils/operationalDates";
 
 const typeLabels: Record<TipoActividadTecnica, string> = {
   INSPECCION: "Inspección",
@@ -42,7 +47,7 @@ const typeLabels: Record<TipoActividadTecnica, string> = {
   OTRA: "Otra",
 };
 const dateTime = (value?: string | null) =>
-  value ? new Date(value).toLocaleString("es-AR") : "Sin registrar";
+  value ? formatOperationalDateTime(value) : "Sin registrar";
 const person = (value?: { nombre: string; apellido: string } | null) =>
   value ? `${value.nombre} ${value.apellido}` : "Sin asignar";
 const evidenceFilename = (reference: string) => reference.split("/").pop() || reference;
@@ -195,6 +200,9 @@ export default function ActividadDetailPage() {
       </Alert>
     );
   const item = activity.data;
+  const perimeterConfigured = item.establecimiento?.latitud != null
+    && item.establecimiento?.longitud != null
+    && item.establecimiento?.radioMetros != null;
   const canStart = item.estado === "PROGRAMADA";
   const canFinish = item.estado === "EN_CURSO";
   const canCancel = item.estado === "PROGRAMADA" || item.estado === "EN_CURSO";
@@ -238,7 +246,7 @@ export default function ActividadDetailPage() {
                 </Grid>
                 <Grid item xs={12} sm={6}>
                   <Typography variant="caption" color="text.secondary">
-                    Técnico asignado
+                    Profesional responsable
                   </Typography>
                   <Typography>{person(item.tecnico)}</Typography>
                 </Grid>
@@ -351,18 +359,33 @@ export default function ActividadDetailPage() {
                     <ListItem key={location.id} disableGutters>
                       <ListItemText
                         primary={`${location.momento === "INICIO" ? "Inicio" : "Fin"} · ${dateTime(location.registradoEn)}`}
-                        secondary={
-                          location.latitud !== null &&
-                          location.longitud !== null
-                            ? `${location.latitud}, ${location.longitud}${location.precisionMetros ? ` · precisión ${location.precisionMetros} m` : ""}`
-                            : location.excepcion || "Ubicación no disponible"
-                        }
+                        secondary={`${getLocationVerificationLabel(location.estadoVerificacion, perimeterConfigured, location.latitud !== null && location.longitud !== null)}${location.precisionMetros != null ? ` · precisión ${location.precisionMetros} m` : ""}${location.excepcion ? ` · ${location.excepcion}` : ""}`}
                       />
-                      <Chip size="small" label={location.estadoVerificacion} />
+                      {location.latitud !== null && location.longitud !== null && (
+                        <LocationMapDialog
+                          latitude={location.latitud}
+                          longitude={location.longitud}
+                          title={`${location.momento === "INICIO" ? "Inicio" : "Fin"} · ubicación registrada`}
+                        />
+                      )}
+                      <Chip
+                        size="small"
+                        color={getLocationVerificationColor(location.estadoVerificacion)}
+                        label={getLocationVerificationLabel(location.estadoVerificacion, perimeterConfigured, location.latitud !== null && location.longitud !== null)}
+                      />
                     </ListItem>
                   ))}
                 </List>
               )}
+              {!perimeterConfigured && <Typography color="text.secondary" variant="body2" sx={{ mt: 2 }}>No hay perímetro configurado para este establecimiento; las ubicaciones quedan sin verificar.</Typography>}
+            </CardContent>
+          </Card>
+          <Card sx={{ mt: 3 }}>
+            <CardContent>
+              <Typography variant="h6" gutterBottom>
+                Evidencias
+              </Typography>
+              <Divider />
               {photoError && <Alert severity="error" sx={{ mt: 2 }}>{photoError}</Alert>}
               {photoPreviews.length > 0 && (
                 <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 2 }}>
@@ -372,26 +395,14 @@ export default function ActividadDetailPage() {
                       component="button"
                       type="button"
                       onClick={() => setSelectedPhoto(preview)}
-                      aria-label={`Ver fotografía ${preview.filename}`}
+                      aria-label="Ver fotografía de evidencia"
                       sx={{ border: 0, p: 0, background: "none", cursor: "pointer" }}
                     >
-                      <Box component="img" src={preview.url} alt={`Evidencia ${preview.filename}`} sx={{ width: 96, height: 96, objectFit: "cover", borderRadius: 1 }} />
+                      <Box component="img" src={preview.url} alt="Evidencia fotográfica" sx={{ width: 96, height: 96, objectFit: "cover", borderRadius: 1 }} />
                     </Box>
                   ))}
                 </Box>
               )}
-              {(() => {
-                const latest = [...item.ubicaciones].reverse().find((location) => location.latitud !== null && location.longitud !== null);
-                return latest ? <LocationMapDialog latitude={latest.latitud} longitude={latest.longitud} title="Última ubicación registrada" /> : null;
-              })()}
-            </CardContent>
-          </Card>
-          <Card sx={{ mt: 3 }}>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Evidencias
-              </Typography>
-              <Divider />
               {item.evidencias.length === 0 ? (
                 <Typography color="text.secondary" sx={{ mt: 2 }}>
                   Sin evidencias registradas.
@@ -402,7 +413,7 @@ export default function ActividadDetailPage() {
                     <ListItem key={evidence.id} disableGutters>
                       <ListItemText
                         primary={`${evidence.tipo} · ${dateTime(evidence.creadoEn)}`}
-                        secondary={evidence.descripcion || evidence.referencia}
+                        secondary={evidence.descripcion || (evidence.tipo === "FOTO" ? "Fotografía adjunta" : "Evidencia adjunta")}
                       />
                     </ListItem>
                   ))}

@@ -9,6 +9,7 @@ import Button from '../../src/components/Button';
 import StatusBadge from '../../src/components/StatusBadge';
 import Loading from '../../src/components/Loading';
 import { colors, fontSize, spacing } from '../../src/constants/theme';
+import { formatOperationalDateTime } from '../../src/utils/operationalDates';
 
 const tipoLabels: Record<string, string> = {
   INSPECCION: 'Inspección',
@@ -42,7 +43,7 @@ export default function VisitasScreen() {
           <Text style={styles.title}>Visitas y actividades</Text>
           <Text style={styles.subtitle}>Seguimiento operativo del contexto activo</Text>
         </View>
-        {user?.rol === 'TECNICO' && (
+        {user?.rol !== 'ADMIN_SAAS' && (
           <Button
             title="Nueva"
             size="small"
@@ -61,7 +62,7 @@ export default function VisitasScreen() {
           <Text style={styles.establishment}>{activity.establecimiento?.nombre || 'Establecimiento'}</Text>
           {!!activity.descripcion && <Text style={styles.description} numberOfLines={2}>{activity.descripcion}</Text>}
           {!!activity.fechaProgramada && (
-            <Text style={styles.date}>{new Date(activity.fechaProgramada).toLocaleString()}</Text>
+            <Text style={styles.date}>{formatOperationalDateTime(activity.fechaProgramada)}</Text>
           )}
         </Card>
       )) : (

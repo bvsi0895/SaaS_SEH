@@ -7,6 +7,7 @@ import Card from '../../src/components/Card';
 import StatusBadge from '../../src/components/StatusBadge';
 import Loading from '../../src/components/Loading';
 import { colors, spacing, fontSize } from '../../src/constants/theme';
+import { formatOperationalDate } from '../../src/utils/operationalDates';
 import type { AccionCorrectiva } from '../../src/types';
 
 export default function AccionesScreen() {
@@ -65,7 +66,7 @@ export default function AccionesScreen() {
               isVencida(item) && styles.textVencida,
             ]}
           >
-            Compromiso: {new Date(item.fechaCompromiso).toLocaleDateString()}
+            Compromiso: {formatOperationalDate(item.fechaCompromiso)}
           </Text>
         </View>
         {isVencida(item) && (
